@@ -20,6 +20,8 @@ const AUTH_EXEMPT = [
   // The HIMARK website signs each exact request body. This endpoint verifies
   // that signature and accepts no browser session as an alternative credential.
   '/api/integrations/website-leads',
+  // The rebuilt HIMARK website contact form: same signature check, simpler payload.
+  '/api/integrations/website-enquiries',
   // Public HIMARK prospect experience. These exact routes perform their own
   // source, origin, validation, abuse and service-role boundary checks.
   '/engage',

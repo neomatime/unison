@@ -351,6 +351,7 @@ test('portal-client still holds the service role, and every service-role file re
   const pinned = boundary.match(/assert\.deepEqual\(\[\.\.\.SERVICE_ROLE_REQUEST_PATHS\]\.sort\(\), \[([\s\S]*?)\]\)/)?.[1]
   assert.ok(pinned, 'the boundary test pins its allowlist by value')
   assert.deepEqual([...pinned.matchAll(/'([^']+)'/g)].map((match) => match[1]), [
+    'app/api/integrations/website-enquiries/route.ts',
     'app/api/integrations/website-leads/route.ts',
     'features/billing-runner/run-billing.ts',
     'features/internal-provisioning/actions/provision-organization.ts',
