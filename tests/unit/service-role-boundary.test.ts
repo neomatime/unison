@@ -63,6 +63,8 @@ export const SERVICE_ROLE_REQUEST_PATHS = [
   // The signed website webhook has no user session. It writes only validated
   // lead fields into the fixed HIMARK tenant and is idempotent by delivery key.
   'app/api/integrations/website-leads/route.ts',
+  // Same as above for the rebuilt website contact form: signed body, fixed tenant, idempotent by delivery key.
+  'app/api/integrations/website-enquiries/route.ts',
   // The signed-out prospect form cannot use tenant RLS. Its DAL exposes only
   // published wording and three narrowly scoped service-role RPCs.
   'features/prospect-engagement/public-data.ts',
@@ -96,6 +98,7 @@ test('the allowlist is exactly the known request-path callers', () => {
   // silent pass. A further service-role request path may well be legitimate; it
   // must be argued for here, next to the reasons the existing entries carry.
   assert.deepEqual([...SERVICE_ROLE_REQUEST_PATHS].sort(), [
+    'app/api/integrations/website-enquiries/route.ts',
     'app/api/integrations/website-leads/route.ts',
     'features/billing-runner/run-billing.ts',
     'features/internal-provisioning/actions/provision-organization.ts',
