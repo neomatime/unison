@@ -6,9 +6,11 @@ import { Donut } from '@/features/clients/components/profile-bits'
 import { assetStats } from '@/features/clients/assets-model'
 import { clientTabHref } from '@/features/clients/profile-tabs'
 import { daysUntil, EXPIRY_WINDOW_DAYS } from '@/features/clients/profile-models'
-import { listClientAssets, listCollections } from '@/features/clients/queries/client-profile-data'
+import { listClientAssets, listCollections, listFileHistory } from '@/features/clients/queries/client-profile-data'
 import { listCompliance, listDomains, listIdentifiers, todayInSouthAfrica } from '@/features/clients/queries/client-profile-records'
 import { WorkspaceSection } from '@/features/crm-workspace/components/workspace-section'
+import { getSessionContext } from '@/lib/auth/get-session-context'
+import { FileHistory } from '@/features/clients/components/file-history'
 import { myRight } from '@/features/rights/server'
 import { scannerConfigured } from '@/lib/security/clamav'
 import { formatDate, isUuid } from '@/lib/utils'
@@ -18,6 +20,9 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
   const { clientId } = await params
   if (!isUuid(clientId)) notFound()
   const today = todayInSouthAfrica()
+  // The audit log is readable only by owners and admins, so the history is shown to them only.
+  const { role } = await getSessionContext()
+  const history = role === 'owner' || role === 'admin' ? await listFileHistory(clientId).catch((error) => { console.error('File history could not be loaded', error); return [] }) : null
   const [assets, collections, domains, records, identifiers, canCreate, canEdit, canDelete] = await Promise.all([
     listClientAssets(clientId), listCollections(clientId), listDomains(clientId), listCompliance(clientId), listIdentifiers(clientId),
     myRight('clients', 'create'), myRight('clients', 'edit'), myRight('clients', 'delete'),
@@ -57,6 +62,7 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
         </WorkspaceSection>
       </div>
     </div>
+    {history ? <div className="mt-5"><FileHistory entries={history} /></div> : null}
     </>
   )
 }

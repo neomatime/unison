@@ -6,6 +6,7 @@ import { createServerSupabase } from '@/lib/supabase/server'
 import { LOGGED_ACTIVITY_KINDS } from '@/features/crm-workspace/vocabulary'
 import type { TimelineEntry } from '@/features/crm-workspace/types'
 import type { Asset } from '../assets-model'
+import { describeFileEvent, type AuditRow, type HistoryEntry } from '../file-history'
 
 const ACTIVITY_LIMIT = 500
 
@@ -86,4 +87,34 @@ export async function listClientAssets(clientId: string): Promise<Asset[]> {
     ...(files.data ?? []).map((row: any): Asset => ({ key: `file:${row.id}`, kind: 'file', id: row.id, name: row.display_name, description: row.description, category: row.asset_category, collectionId: row.collection_id, mime: row.mime_type, url: null, size: Number(row.file_size), updatedAt: row.updated_at, owner: row.uploaded_by ? names.get(row.uploaded_by) ?? null : null, scanStatus: row.scan_status ?? 'unscanned' })),
     ...(links.data ?? []).map((row: any): Asset => ({ key: `link:${row.id}`, kind: 'link', id: row.id, name: row.name, description: row.description, category: row.asset_category, collectionId: row.collection_id, mime: null, url: row.url, size: null, updatedAt: row.updated_at, owner: row.created_by ? names.get(row.created_by) ?? null : null, scanStatus: 'clean' })),
   ].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+}
+
+const HISTORY_LIMIT = 40
+
+/**
+ * Who did what to this client's files, newest first: uploads, scans, refusals, renames, moves and archives. The audit log is readable
+ * only by owners and admins (its row-level policy), so for anyone else this returns nothing; callers also check the role.
+ */
+export async function listFileHistory(clientId: string): Promise<HistoryEntry[]> {
+  const { organization } = await getSessionContext()
+  const db = (await createServerSupabase()) as any
+  const org = organization.id
+  const [files, members] = await Promise.all([
+    db.from('documents').select('id, display_name').eq('organization_id', org).eq('linked_record_type', 'clients').eq('linked_record_id', clientId),
+    listOrganizationMembers(),
+  ])
+  if (files.error) throw files.error
+  const ids: string[] = (files.data ?? []).map((row: any) => row.id)
+  const [ofFiles, refused] = await Promise.all([
+    ids.length ? db.from('audit_events').select('id, action, actor_id, resource_id, old_value, new_value, created_at').eq('organization_id', org).eq('resource', 'documents').in('resource_id', ids).order('created_at', { ascending: false }).limit(HISTORY_LIMIT) : { data: [], error: null },
+    db.from('audit_events').select('id, action, actor_id, resource_id, old_value, new_value, created_at').eq('organization_id', org).eq('resource', 'documents').eq('action', 'upload_refused').or(`new_value->>client_id.eq.${clientId},new_value->>linked_path.like.*/clients/${clientId}*`).order('created_at', { ascending: false }).limit(HISTORY_LIMIT),
+  ])
+  if (ofFiles.error) throw ofFiles.error
+  if (refused.error) console.error('Could not read refused uploads for the file history', refused.error.message)
+  const names = new Map<string, string>((files.data ?? []).map((row: any) => [row.id, row.display_name]))
+  const people = new Map(members.map((member) => [member.userId, member.displayName]))
+  return ([...(ofFiles.data ?? []), ...(refused.error ? [] : refused.data ?? [])] as AuditRow[])
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .slice(0, HISTORY_LIMIT)
+    .map((row) => describeFileEvent(row, (id) => (id ? names.get(id) ?? null : null), (id) => (id ? people.get(id) ?? 'Former member' : null)))
 }
