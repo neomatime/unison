@@ -5,9 +5,10 @@ import { useMemo, useState } from 'react'
 import { Dropdown } from '@/components/ui/select'
 import { deleteActivityAction } from '@/features/crm-workspace/actions/activities'
 import { ActionButton } from '@/features/crm-workspace/components/action-button'
+import { FollowUpsSection } from '@/features/crm-workspace/components/follow-ups-section'
 import { EditEntryForm, LogActivityForm } from '@/features/crm-workspace/components/timeline-section'
 import { WorkspaceSection } from '@/features/crm-workspace/components/workspace-section'
-import type { TimelineEntry } from '@/features/crm-workspace/types'
+import type { FollowUp, TeamMemberOption, TimelineEntry } from '@/features/crm-workspace/types'
 import { ACTIVITY_LABELS } from '@/features/crm-workspace/vocabulary'
 import { RelativeTime } from '@/features/crm-overview/components/local-time'
 import { cn } from '@/lib/utils'
@@ -18,8 +19,8 @@ const TONE: Record<string, string> = { meetings: 'bg-brand/10 text-brand', calls
 
 type Person = { id: string; name: string }
 
-export function ActivityWorkspace({ clientId, entries, truncated, people, currentUserId, canModerate, taskCount, openTasks }: {
-  clientId: string; entries: TimelineEntry[]; truncated: boolean; people: Person[]; currentUserId: string; canModerate: boolean; taskCount: number; openTasks: Array<{ id: string; title: string; dueAt: string | null }>
+export function ActivityWorkspace({ clientId, entries, truncated, people, currentUserId, canModerate, followUps, teamMembers, defaultAssigneeId }: {
+  clientId: string; entries: TimelineEntry[]; truncated: boolean; people: Person[]; currentUserId: string; canModerate: boolean; followUps: FollowUp[]; teamMembers: TeamMemberOption[]; defaultAssigneeId: string | null
 }) {
   const [filter, setFilter] = useState<ActivityFilterId>('all')
   const [range, setRange] = useState('90')
@@ -35,7 +36,7 @@ export function ActivityWorkspace({ clientId, entries, truncated, people, curren
   const notes = entries.filter((entry) => entry.kind === 'note').slice(0, 5)
   const tab = (id: ActivityFilterId) => id === 'all' ? inRange.length : filterActivities(inRange, id).length
 
-  const cards: Array<[string, number]> = [['Total Activities', counts.total], ['Meetings / Calls', counts.meetingsAndCalls], ['Emails', counts.emails], ['Documents', counts.documents], ['Tasks / Actions', taskCount]]
+  const cards: Array<[string, number]> = [['Total Activities', counts.total], ['Meetings / Calls', counts.meetingsAndCalls], ['Emails', counts.emails], ['Documents', counts.documents], ['Tasks / Actions', followUps.length]]
 
   return (
     <div className="space-y-5">
@@ -98,9 +99,7 @@ export function ActivityWorkspace({ clientId, entries, truncated, people, curren
           <WorkspaceSection title="Recent interactions">
             {recent.length ? <ul className="divide-y divide-border">{recent.map((entry) => <li key={entry.id} className="flex justify-between gap-3 px-5 py-2.5 text-sm"><span className="truncate">{entry.subject}</span><span className="shrink-0 text-xs text-muted-foreground"><RelativeTime iso={entry.occurredAt} /></span></li>)}</ul> : <p className="px-5 py-4 text-sm text-muted-foreground">None yet.</p>}
           </WorkspaceSection>
-          <WorkspaceSection title="Upcoming actions" description="Follow-ups for this client. Add or complete them on the Timeline or in My Tasks.">
-            {openTasks.length ? <ul className="divide-y divide-border">{openTasks.map((task) => <li key={task.id} className="flex justify-between gap-3 px-5 py-2.5 text-sm"><span className="truncate">{task.title}</span><span className="shrink-0 text-xs text-muted-foreground">{task.dueAt ? new Date(task.dueAt).toLocaleDateString('en-ZA') : 'No date'}</span></li>)}</ul> : <p className="px-5 py-4 text-sm text-muted-foreground">No open actions.</p>}
-          </WorkspaceSection>
+          <FollowUpsSection parent={{ kind: 'client', id: clientId }} followUps={followUps} teamMembers={teamMembers} defaultAssigneeId={defaultAssigneeId} />
           <WorkspaceSection title="Activity notes">
             {notes.length ? <ul className="divide-y divide-border">{notes.map((note) => <li key={note.id} className="px-5 py-2.5"><p className="text-sm font-medium">{note.subject}</p>{note.body ? <p className="mt-1 line-clamp-3 text-xs text-muted-foreground">{note.body}</p> : null}</li>)}</ul> : <p className="px-5 py-4 text-sm text-muted-foreground">No notes yet. Log one with the type set to Note.</p>}
           </WorkspaceSection>
