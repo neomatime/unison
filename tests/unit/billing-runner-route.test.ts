@@ -50,7 +50,7 @@ test('proxy.ts exempts exactly /api/billing/run from the sign-in redirect', () =
 
 test('vercel.json schedules the route once a day', () => {
   const config = JSON.parse(read('vercel.json'))
-  assert.deepEqual(config.crons, [{ path: '/api/billing/run', schedule: '0 3 * * *' }])
+  assert.deepEqual(config.crons, [{ path: '/api/billing/run', schedule: '0 3 * * *' }, { path: '/api/scanner/health', schedule: '30 3 * * *' }])
 })
 
 test('the route ships the brand images its PDFs draw', () => {

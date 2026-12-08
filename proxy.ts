@@ -35,6 +35,9 @@ const AUTH_EXEMPT = [
   // The billing runner (accept to invoice, stage 2). The host's cron has no browser session; the route checks its own shared
   // secret and accepts nothing else. Exact prefix only.
   '/api/billing/run',
+  // The scanner health check. The host's cron has no browser session; the route checks the same shared secret and answers only
+  // whether the scanner is up. Exact prefix only.
+  '/api/scanner/health',
 ]
 
 // A plain startsWith would also match e.g. /auth/callback-admin or

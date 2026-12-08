@@ -69,7 +69,7 @@ test('/q is exempt from sign-in with a segment boundary', () => {
   // Every signed-out API prefix is narrow and performs its own credential or public-form abuse checks.
   assert.deepEqual(
     entries.filter((entry) => entry.startsWith('/api')),
-    ['/api/integrations/webhook', '/api/integrations/website-leads', '/api/integrations/website-enquiries', '/api/engage', '/api/v1/clients'],
+    ['/api/integrations/webhook', '/api/integrations/website-leads', '/api/integrations/website-enquiries', '/api/engage', '/api/v1/clients', '/api/scanner/health'],
   )
   assert.ok(!entries.includes('/api'), 'the whole API surface must not bypass sign-in')
   assert.ok(!entries.includes('/'), 'the root must not be an exemption prefix, or every path would match')

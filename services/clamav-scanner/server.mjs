@@ -29,10 +29,23 @@ function scanStream(body) {
   })
 }
 
+// Whether clamd itself answers. The HTTP front can stay up after clamd has been killed (it was, when memory ran out), so /health asks clamd.
+function clamdAlive() {
+  return new Promise((resolve) => {
+    const socket = connect(Number(CLAMD_PORT), CLAMD_HOST)
+    let reply = ''
+    const done = (value) => { socket.destroy(); resolve(value) }
+    socket.setTimeout(3_000, () => done(false))
+    socket.on('error', () => done(false))
+    socket.on('data', (chunk) => { reply += chunk.toString(); if (reply.includes('PONG')) done(true) })
+    socket.write('zPING\0')
+  })
+}
+
 const send = (response, status, body) => { response.writeHead(status, { 'content-type': 'application/json' }); response.end(JSON.stringify(body)) }
 
 createServer(async (request, response) => {
-  if (request.method === 'GET' && request.url === '/health') return send(response, 200, { ok: true })
+  if (request.method === 'GET' && request.url === '/health') { const alive = await clamdAlive(); return send(response, alive ? 200 : 503, { ok: alive }) }
   if (request.method !== 'POST' || request.url !== '/scan') return send(response, 404, { error: 'not found' })
   if (!isAuthorised(request.headers.authorization, SCAN_TOKEN)) return send(response, 401, { error: 'unauthorised' })
   try {
