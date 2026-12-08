@@ -7,6 +7,7 @@ import type { ActionState } from '@/features/crm-workspace/types'
 import { rightDenied } from '@/features/rights/server'
 import { isUuid } from '@/lib/utils'
 import { ALLOWED_ASSET_MIME, isAssetCategory, isWebUrl, MAX_ASSET_BYTES } from '../assets-model'
+import { matchesSignature, SIGNATURE_SAMPLE_BYTES } from '../file-signature'
 
 // Rights are checked here and again by the database. Files are added by the browser straight into the private bucket, then
 // registered here so the right, the file type and the storage path are checked on the server before a row exists.
@@ -25,6 +26,15 @@ async function placement(db: any, org: string, clientId: string, categoryRaw: st
   return { category: 'Custom Assets', collection_id: collectionRaw }
 }
 
+/** The first bytes of an uploaded object, read through a short-lived link, so its content can be checked against its declared type. */
+async function firstBytes(db: any, path: string): Promise<Uint8Array | null> {
+  const { data } = await db.storage.from('documents').createSignedUrl(path, 30)
+  if (!data?.signedUrl) return null
+  const response = await fetch(data.signedUrl, { headers: { Range: `bytes=0-${SIGNATURE_SAMPLE_BYTES - 1}` } })
+  if (!response.ok) return null
+  return new Uint8Array(await response.arrayBuffer()).slice(0, SIGNATURE_SAMPLE_BYTES)
+}
+
 export type UploadedFile = { storagePath: string; name: string; mime: string; size: number }
 
 export async function registerUploadsAction(clientId: string, files: UploadedFile[], meta: { category: string | null; collectionId: string | null; description: string | null }): Promise<{ error?: string; success?: string; saved?: number }> {
@@ -38,7 +48,9 @@ export async function registerUploadsAction(clientId: string, files: UploadedFil
   for (const file of files) {
     const validPath = typeof file.storagePath === 'string' && file.storagePath.startsWith(`${organization.id}/`) && !file.storagePath.includes('..')
     const valid = validPath && (ALLOWED_ASSET_MIME as readonly string[]).includes(file.mime) && file.size > 0 && file.size <= MAX_ASSET_BYTES && text(file.name, 200)
-    if (!valid) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); continue }
+    // The content must look like the type it claims; a file that does not is deleted from storage and refused.
+    const sample = valid ? await firstBytes(db, file.storagePath) : null
+    if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); continue }
     const { error } = await db.from('documents').insert({
       organization_id: organization.id, display_name: text(file.name, 200), storage_path: file.storagePath, mime_type: file.mime, file_size: file.size,
       description: text(meta.description, 500), linked_record_type: 'clients', linked_record_id: clientId, linked_path: `/operations/clients/${clientId}/assets`,

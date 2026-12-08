@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 
+import { myRight } from '@/features/rights/server'
 import { getSessionContext } from '@/lib/auth/get-session-context'
 import { createServerSupabase } from '@/lib/supabase/server'
 
@@ -10,7 +11,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ docu
     const supabase = await createServerSupabase()
     const { data: document, error } = await (supabase as any)
       .from('documents')
-      .select('storage_bucket,storage_path')
+      .select('storage_bucket,storage_path,linked_record_type')
       .eq('organization_id', organization.id)
       .eq('id', documentId)
       .is('archived_at', null)
@@ -18,6 +19,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ docu
     if (error) return NextResponse.json({ message: error.message }, { status: 422 })
     if (!document) return NextResponse.json({ message: 'Document not found.' }, { status: 404 })
 
+    // A client's files follow the client's own right; other documents keep the organisation-wide rule.
+    if (document.linked_record_type === 'clients' && !(await myRight('clients', 'view'))) return NextResponse.json({ message: 'You do not have permission to open this file.' }, { status: 403 })
     const { data, error: signedUrlError } = await supabase.storage
       .from(document.storage_bucket)
       .createSignedUrl(document.storage_path, 60, new URL(request.url).searchParams.get('download') === '1' ? { download: true } : undefined)
