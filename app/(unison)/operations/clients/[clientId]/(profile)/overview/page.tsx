@@ -5,6 +5,8 @@ import { getClient } from '@/features/clients/queries/get-client'
 import { getClientOverview, listClientActivities } from '@/features/clients/queries/client-profile-data'
 import { clientTabHref } from '@/features/clients/profile-tabs'
 import { engagementLabel } from '@/features/clients/engagement'
+import { RelationshipSummary } from '@/features/clients/components/relationship-summary'
+import { myRight } from '@/features/rights/server'
 import { WorkspaceSection } from '@/features/crm-workspace/components/workspace-section'
 import { ACTIVITY_LABELS } from '@/features/crm-workspace/vocabulary'
 import { StatusDot } from '@/components/ui/status-dot'
@@ -21,7 +23,9 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
   if (!isUuid(clientId)) notFound()
   const client = await getClient(clientId)
   if (!client) notFound()
-  const [data, { entries }] = await Promise.all([getClientOverview(clientId), listClientActivities(clientId)])
+  const [data, { entries }, canEdit] = await Promise.all([getClientOverview(clientId), listClientActivities(clientId), myRight('clients', 'edit')])
+  // These columns are not in the generated database types yet.
+  const written = client as unknown as { relationship_summary: string | null; strategic_notes: string | null; key_priorities: string | null }
   const tab = (id: Parameters<typeof clientTabHref>[1]) => clientTabHref(clientId, id)
   const link = 'text-xs font-semibold text-brand hover:underline'
   const stats: Array<[string, React.ReactNode]> = [
@@ -36,12 +40,8 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
     </div>
 
     <div className="grid gap-5 xl:grid-cols-2">
-      <WorkspaceSection title="Relationship summary" description="What is recorded about this client.">
-        <div className="space-y-3 px-5 py-4 text-sm">
-          <p className="text-foreground">{client.name}{client.industry ? ` is a ${client.industry.toLowerCase()} client` : ' is a client'}{engagementLabel(client.engagement_type) ? ` on ${engagementLabel(client.engagement_type)}` : ''}, since {formatDate(client.created_at)}.</p>
-          {client.notes ? <div><p className="text-xs font-semibold text-muted-foreground">Notes</p><p className="mt-1 whitespace-pre-wrap">{client.notes}</p></div> : <p className="text-muted-foreground">No notes recorded. Add them with Edit.</p>}
-        </div>
-      </WorkspaceSection>
+      <RelationshipSummary clientId={clientId} canEdit={canEdit} summary={written.relationship_summary} strategicNotes={written.strategic_notes} keyPriorities={written.key_priorities} generalNotes={client.notes}
+        factLine={`${client.name}${client.industry ? ` is a ${client.industry.toLowerCase()} client` : ' is a client'}${engagementLabel(client.engagement_type) ? ` on ${engagementLabel(client.engagement_type)}` : ''}, since ${formatDate(client.created_at)}.`} />
 
       <WorkspaceSection title="Key contacts" action={<Link href={tab('contacts')} className={link}>View all</Link>}>
         {data.contacts.length ? <ul className="divide-y divide-border">{data.contacts.map((contact) => (
