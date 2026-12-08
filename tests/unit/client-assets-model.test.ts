@@ -4,7 +4,7 @@ import test from 'node:test'
 
 import { ALLOWED_ASSET_MIME, ASSET_CATEGORIES, assetStats, assetType, categoryCounts, fileIssue, filterAssets, isWebUrl, paginate, sortAssets, type Asset } from '../../features/clients/assets-model.ts'
 
-const make = (over: Partial<Asset>): Asset => ({ key: 'file:1', kind: 'file', id: '1', name: 'a', description: null, category: null, collectionId: null, mime: 'application/pdf', url: null, size: 10, updatedAt: '2026-12-01T00:00:00Z', owner: null, ...over })
+const make = (over: Partial<Asset>): Asset => ({ key: 'file:1', kind: 'file', id: '1', name: 'a', description: null, category: null, collectionId: null, mime: 'application/pdf', url: null, size: 10, updatedAt: '2026-12-01T00:00:00Z', owner: null, scanStatus: 'clean', ...over })
 
 test('there are nine categories, with Custom Assets last', () => {
   assert.equal(ASSET_CATEGORIES.length, 9)

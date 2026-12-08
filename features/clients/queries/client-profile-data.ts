@@ -73,7 +73,7 @@ export async function listClientAssets(clientId: string): Promise<Asset[]> {
   const db = (await createServerSupabase()) as any
   const org = organization.id
   const [files, links, members] = await Promise.all([
-    db.from('documents').select('id, display_name, mime_type, file_size, updated_at, description, uploaded_by, asset_category, collection_id')
+    db.from('documents').select('id, display_name, mime_type, file_size, updated_at, description, uploaded_by, asset_category, collection_id, scan_status')
       .eq('organization_id', org).eq('linked_record_type', 'clients').eq('linked_record_id', clientId).is('archived_at', null),
     db.from('client_asset_links').select('id, name, url, updated_at, description, created_by, asset_category, collection_id')
       .eq('organization_id', org).eq('client_id', clientId).is('archived_at', null),
@@ -83,7 +83,7 @@ export async function listClientAssets(clientId: string): Promise<Asset[]> {
   if (links.error) throw links.error
   const names = new Map(members.map((member) => [member.userId, member.displayName]))
   return [
-    ...(files.data ?? []).map((row: any): Asset => ({ key: `file:${row.id}`, kind: 'file', id: row.id, name: row.display_name, description: row.description, category: row.asset_category, collectionId: row.collection_id, mime: row.mime_type, url: null, size: Number(row.file_size), updatedAt: row.updated_at, owner: row.uploaded_by ? names.get(row.uploaded_by) ?? null : null })),
-    ...(links.data ?? []).map((row: any): Asset => ({ key: `link:${row.id}`, kind: 'link', id: row.id, name: row.name, description: row.description, category: row.asset_category, collectionId: row.collection_id, mime: null, url: row.url, size: null, updatedAt: row.updated_at, owner: row.created_by ? names.get(row.created_by) ?? null : null })),
+    ...(files.data ?? []).map((row: any): Asset => ({ key: `file:${row.id}`, kind: 'file', id: row.id, name: row.display_name, description: row.description, category: row.asset_category, collectionId: row.collection_id, mime: row.mime_type, url: null, size: Number(row.file_size), updatedAt: row.updated_at, owner: row.uploaded_by ? names.get(row.uploaded_by) ?? null : null, scanStatus: row.scan_status ?? 'unscanned' })),
+    ...(links.data ?? []).map((row: any): Asset => ({ key: `link:${row.id}`, kind: 'link', id: row.id, name: row.name, description: row.description, category: row.asset_category, collectionId: row.collection_id, mime: null, url: row.url, size: null, updatedAt: row.updated_at, owner: row.created_by ? names.get(row.created_by) ?? null : null, scanStatus: 'clean' })),
   ].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 }

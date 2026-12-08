@@ -11,7 +11,8 @@ import { WorkspaceSection } from '@/features/crm-workspace/components/workspace-
 import type { ActionState } from '@/features/crm-workspace/types'
 import { createBrowserSupabase } from '@/lib/supabase/client'
 import { cn, formatDate } from '@/lib/utils'
-import { addLinkAction, archiveAssetsAction, createCollectionAction, moveAssetsAction, registerUploadsAction, updateAssetAction } from '../actions/profile-assets'
+import { addLinkAction, archiveAssetsAction, createCollectionAction, moveAssetsAction, registerUploadsAction, rescanAssetAction, updateAssetAction } from '../actions/profile-assets'
+import { canOpen, scanLabel } from '../scan-model'
 import {
   ASSET_CATEGORIES, ASSET_TYPES, assetType, categoryCounts, fileIssue, fileTypeName, filterAssets, formatBytes, paginate, previewKind, sortAssets, UNCATEGORISED,
   type Asset, type AssetSortKey, type AssetType,
@@ -218,8 +219,12 @@ export function AssetsWorkspace({ clientId, assets, collections, canCreate, canE
     if (kind === 'pdf') return <a href={`/api/documents/${asset.id}/download`} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${asset.name}`} className="inline-flex items-center gap-1 text-xs font-semibold"><Eye className="size-3.5" />Preview</a>
     return null
   }
+  const blocked = (asset: Asset) => asset.kind === 'file' && !canOpen(asset.scanStatus)
   const rowActions = (asset: Asset) => <div className="flex flex-wrap items-center justify-end gap-3">
-    {previewAction(asset)}{openAction(asset)}
+    {blocked(asset) ? <>
+      <span className="text-xs text-destructive">{scanLabel(asset.scanStatus)}</span>
+      {canEdit ? <button type="button" disabled={working} onClick={() => run(() => rescanAssetAction(clientId, asset.id))} aria-label={`Rescan ${asset.name}`} className="text-xs font-semibold disabled:opacity-60">Rescan</button> : null}
+    </> : <>{previewAction(asset)}{openAction(asset)}</>}
     {canEdit ? <button type="button" onClick={() => { setEditing(asset.key); setPanel(null) }} aria-label={`Edit ${asset.name}`} className="text-xs font-semibold">Edit</button> : null}
   </div>
 
@@ -300,7 +305,7 @@ export function AssetsWorkspace({ clientId, assets, collections, canCreate, canE
                 <tbody>{paged.items.map((asset) => (
                   <tr key={asset.key} className="border-t border-border">
                     <td className="px-5 py-3"><input type="checkbox" aria-label={`Select ${asset.name}`} checked={selected.has(asset.key)} onChange={() => toggle(asset.key)} /></td>
-                    <td className="px-3 py-3"><span className="inline-flex items-center gap-2"><TypeIcon asset={asset} />{asset.name}</span>{asset.description ? <p className="mt-1 max-w-xs truncate text-xs text-muted-foreground">{asset.description}</p> : null}</td>
+                    <td className="px-3 py-3"><span className="inline-flex items-center gap-2"><TypeIcon asset={asset} />{asset.name}</span>{asset.kind === 'file' && asset.scanStatus === 'unscanned' ? <span className="ml-2 text-[0.6875rem] text-muted-foreground">Not scanned</span> : null}{asset.description ? <p className="mt-1 max-w-xs truncate text-xs text-muted-foreground">{asset.description}</p> : null}</td>
                     <td className="px-3 py-3 text-xs">{asset.category ?? UNCATEGORISED}{asset.collectionId ? ` · ${collections.find((c) => c.id === asset.collectionId)?.name ?? ''}` : ''}</td>
                     <td className="px-3 py-3 text-xs">{fileTypeName(asset)}</td><td className="px-3 py-3 text-xs text-muted-foreground">{formatBytes(asset.size)}</td>
                     <td className="px-3 py-3 text-xs text-muted-foreground">{formatDate(asset.updatedAt)}</td><td className="px-3 py-3 text-xs text-muted-foreground">{asset.owner ?? '—'}</td>

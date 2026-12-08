@@ -28,6 +28,7 @@ export type Asset = {
   size: number | null
   updatedAt: string
   owner: string | null
+  scanStatus: string
 }
 
 export function assetType(asset: Pick<Asset, 'kind' | 'mime'>): AssetType {

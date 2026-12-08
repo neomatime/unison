@@ -10,6 +10,7 @@ import { listClientAssets, listCollections } from '@/features/clients/queries/cl
 import { listCompliance, listDomains, listIdentifiers, todayInSouthAfrica } from '@/features/clients/queries/client-profile-records'
 import { WorkspaceSection } from '@/features/crm-workspace/components/workspace-section'
 import { myRight } from '@/features/rights/server'
+import { scannerConfigured } from '@/lib/security/clamav'
 import { formatDate, isUuid } from '@/lib/utils'
 
 // Client Assets: the central repository for this client's files and links. Legal records and agreements point at these files.
@@ -22,6 +23,7 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
     myRight('clients', 'create'), myRight('clients', 'edit'), myRight('clients', 'delete'),
   ])
   const stats = assetStats(assets)
+  const scanning = scannerConfigured()
   const primary = domains.find((d) => d.purpose === 'Primary Website') ?? domains[0]
   const cipc = identifiers.find((i) => i.kind === 'CIPC registration')
   const annual = records.find((r) => /annual return/i.test(r.name) && r.expires_on)
@@ -36,6 +38,8 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
     ...records.filter((r) => r.expires_on && r.status !== 'Not applicable').map((r) => ({ label: `${r.name}: expires`, date: r.expires_on! })),
   ].map((r) => ({ ...r, left: daysUntil(r.date, today)! })).filter((r) => r.left <= EXPIRY_WINDOW_DAYS).sort((a, b) => a.left - b.left)
   return (
+    <>
+    {!scanning && canEdit ? <p role="status" className="mb-5 border border-warning/40 bg-warning/5 px-4 py-3 text-sm text-foreground">New uploads are not being virus-scanned: the scanner is not set up yet. Files are checked for type and content only.</p> : null}
     <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:items-start">
       <AssetsWorkspace clientId={clientId} assets={assets} collections={collections} canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} />
       <div className="space-y-5">
@@ -53,5 +57,6 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
         </WorkspaceSection>
       </div>
     </div>
+    </>
   )
 }

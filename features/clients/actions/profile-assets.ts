@@ -7,6 +7,7 @@ import type { ActionState } from '@/features/crm-workspace/types'
 import { rightDenied } from '@/features/rights/server'
 import { isUuid } from '@/lib/utils'
 import { ALLOWED_ASSET_MIME, isAssetCategory, isWebUrl, MAX_ASSET_BYTES } from '../assets-model'
+import { scannerConfigured, scanSignedUrl } from '@/lib/security/clamav'
 import { matchesSignature, SIGNATURE_SAMPLE_BYTES } from '../file-signature'
 
 // Rights are checked here and again by the database. Files are added by the browser straight into the private bucket, then
@@ -35,6 +36,30 @@ async function firstBytes(db: any, path: string): Promise<Uint8Array | null> {
   return new Uint8Array(await response.arrayBuffer()).slice(0, SIGNATURE_SAMPLE_BYTES)
 }
 
+/** Scans one stored file and records the result. Infected files are deleted from storage and archived. A failed scan leaves the file blocked. */
+async function scanFile(db: any, org: string, id: string, path: string): Promise<'clean' | 'infected' | 'error'> {
+  const { data } = await db.storage.from('documents').createSignedUrl(path, 120)
+  const verdict = data?.signedUrl ? await scanSignedUrl(data.signedUrl) : { status: 'error' as const, detail: 'No link could be made for the scan.' }
+  const patch: Record<string, unknown> = { scan_status: verdict.status, scan_detail: verdict.detail, scanned_at: new Date().toISOString() }
+  if (verdict.status === 'infected') { patch.archived_at = new Date().toISOString(); await db.storage.from('documents').remove([path]) }
+  await db.from('documents').update(patch).eq('organization_id', org).eq('id', id)
+  return verdict.status
+}
+
+/** Tries again for a file whose scan is still pending or failed. */
+export async function rescanAssetAction(clientId: string, id: string): Promise<ActionState> {
+  const denied = await rightDenied('clients', 'edit')
+  if (denied) return fail(denied)
+  if (!isUuid(clientId) || !isUuid(id)) return fail('That record is invalid.')
+  if (!scannerConfigured()) return fail('The virus scanner is not set up.')
+  const { organization, db } = await writeContext()
+  const { data } = await db.from('documents').select('storage_path, scan_status').eq('organization_id', organization.id).eq('linked_record_type', 'clients').eq('linked_record_id', clientId).eq('id', id).is('archived_at', null).maybeSingle()
+  if (!data || (data.scan_status !== 'pending' && data.scan_status !== 'error')) return fail('That file does not need a scan.')
+  const verdict = await scanFile(db, organization.id, id, data.storage_path)
+  refresh()
+  return verdict === 'clean' ? { success: 'The file is clean.' } : verdict === 'infected' ? { error: 'A virus was found, so the file was removed.' } : { error: 'The scan failed again. Try later.' }
+}
+
 export type UploadedFile = { storagePath: string; name: string; mime: string; size: number }
 
 export async function registerUploadsAction(clientId: string, files: UploadedFile[], meta: { category: string | null; collectionId: string | null; description: string | null }): Promise<{ error?: string; success?: string; saved?: number }> {
@@ -45,22 +70,30 @@ export async function registerUploadsAction(clientId: string, files: UploadedFil
   const place = await placement(db, organization.id, clientId, meta.category, meta.collectionId)
   if ('error' in place) return fail(place.error)
   let saved = 0
+  let blocked = 0
   for (const file of files) {
     const validPath = typeof file.storagePath === 'string' && file.storagePath.startsWith(`${organization.id}/`) && !file.storagePath.includes('..')
     const valid = validPath && (ALLOWED_ASSET_MIME as readonly string[]).includes(file.mime) && file.size > 0 && file.size <= MAX_ASSET_BYTES && text(file.name, 200)
     // The content must look like the type it claims; a file that does not is deleted from storage and refused.
     const sample = valid ? await firstBytes(db, file.storagePath) : null
     if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); continue }
-    const { error } = await db.from('documents').insert({
+    const scanning = scannerConfigured()
+    const { data: row, error } = await db.from('documents').insert({
+      scan_status: scanning ? 'pending' : 'unscanned',
       organization_id: organization.id, display_name: text(file.name, 200), storage_path: file.storagePath, mime_type: file.mime, file_size: file.size,
       description: text(meta.description, 500), linked_record_type: 'clients', linked_record_id: clientId, linked_path: `/operations/clients/${clientId}/assets`,
       asset_category: place.category, collection_id: place.collection_id,
-    })
+    }).select('id').single()
     if (error) { await db.storage.from('documents').remove([file.storagePath]); continue }
+    if (scanning) {
+      const verdict = await scanFile(db, organization.id, row.id, file.storagePath)
+      if (verdict === 'infected') { blocked++; continue }
+    }
     saved++
   }
-  if (saved) refresh()
-  return saved === files.length ? { success: `${saved} file${saved === 1 ? '' : 's'} added.`, saved } : { error: `${saved} of ${files.length} files were added. The rest were refused.`, saved }
+  if (saved || blocked) refresh()
+  const note = blocked ? ` ${blocked} file${blocked === 1 ? ' was' : 's were'} blocked because a virus was found.` : ''
+  return saved === files.length ? { success: `${saved} file${saved === 1 ? '' : 's'} added.`, saved } : { error: `${saved} of ${files.length} files were added.${note || ' The rest were refused.'}`, saved }
 }
 
 export async function addLinkAction(clientId: string, _previous: ActionState, form: FormData): Promise<ActionState> {
