@@ -52,7 +52,7 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
       </WorkspaceSection>
 
       <WorkspaceSection title="Active engagements and services">
-        {data.engagements.length ? <ul className="divide-y divide-border">{data.engagements.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><span>{item.kind === 'retainer' ? 'Retainer' : 'Project'} · {item.package_key}</span><span className="text-xs text-muted-foreground">Since {formatDate(item.start_date)}</span></li>)}</ul> : empty('No active engagements recorded.')}
+        {engagementLabel(client.engagement_type) ? <ul className="divide-y divide-border"><li className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><span>{engagementLabel(client.engagement_type)}</span><span className="text-xs text-muted-foreground">Since {formatDate(client.created_at)}</span></li></ul> : empty('No engagement recorded. Set one with Edit.')}
       </WorkspaceSection>
 
       <WorkspaceSection title="Recent activity" action={<Link href={tab('activity')} className={link}>View all</Link>}>

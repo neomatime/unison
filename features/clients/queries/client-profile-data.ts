@@ -33,18 +33,17 @@ export async function getClientOverview(clientId: string) {
   const { organization } = await getSessionContext()
   const db = (await createServerSupabase()) as any
   const org = organization.id
-  const [projects, assets, linkCount, contacts, engagements, quote, invoices, tasks, activities] = await Promise.all([
+  const [projects, assets, linkCount, contacts, quote, invoices, tasks, activities] = await Promise.all([
     db.from('projects').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('client_id', clientId).eq('status', 'Active').is('archived_at', null),
     db.from('documents').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('linked_record_type', 'clients').eq('linked_record_id', clientId).is('archived_at', null),
     db.from('client_asset_links').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('client_id', clientId).is('archived_at', null),
     db.from('contacts').select('id, full_name, email, phone, job_title, is_primary').eq('organization_id', org).eq('client_id', clientId).is('archived_at', null).order('is_primary', { ascending: false }).order('full_name').limit(4),
-    db.from('client_engagements').select('id, kind, package_key, start_date').eq('organization_id', org).eq('client_id', clientId).is('ended_on', null).order('start_date', { ascending: false }),
     db.from('quotes').select('quote_number, status, total_amount, currency').eq('organization_id', org).eq('client_id', clientId).is('archived_at', null).order('created_at', { ascending: false }).limit(1),
     db.from('invoices').select('status, balance_amount, due_date').eq('organization_id', org).eq('client_id', clientId).neq('status', 'Cancelled').neq('status', 'Draft'),
     db.from('tasks').select('id, title, status, due_at').eq('organization_id', org).eq('client_id', clientId).is('archived_at', null).neq('status', 'Cancelled').neq('status', 'Complete').order('due_at', { ascending: true, nullsFirst: false }).limit(5),
     db.from('activities').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('client_id', clientId),
   ])
-  for (const result of [projects, assets, linkCount, contacts, engagements, quote, invoices, tasks, activities]) if (result.error) throw result.error
+  for (const result of [projects, assets, linkCount, contacts, quote, invoices, tasks, activities]) if (result.error) throw result.error
   const open = (invoices.data ?? []).filter((row: any) => Number(row.balance_amount) > 0)
   const overdue = open.filter((row: any) => row.status === 'Overdue')
   return {
@@ -52,7 +51,6 @@ export async function getClientOverview(clientId: string) {
     assetCount: (assets.count ?? 0) + (linkCount.count ?? 0),
     activityCount: activities.count ?? 0,
     contacts: (contacts.data ?? []) as Array<{ id: string; full_name: string; email: string | null; phone: string | null; job_title: string | null; is_primary: boolean }>,
-    engagements: (engagements.data ?? []) as Array<{ id: string; kind: string; package_key: string; start_date: string }>,
     latestQuote: (quote.data ?? [])[0] as { quote_number: string; status: string; total_amount: number; currency: string } | undefined,
     billing: invoices.data?.length ? (overdue.length ? 'Overdue' : open.length ? 'Payment outstanding' : 'Up to date') : null,
     nextActions: (tasks.data ?? []) as Array<{ id: string; title: string; status: string; due_at: string | null }>,
