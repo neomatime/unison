@@ -17,7 +17,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
  * The header, details panel and tab bar every client tab shares. One component, used once by the profile layout, so no tab
  * carries its own copy. Everything shown comes from the selected client's record.
  */
-export function ClientProfileFrame({ client, ownerName, canEdit, children }: { client: ClientRecord; ownerName: string | null; canEdit: boolean; children: React.ReactNode }) {
+export function ClientProfileFrame({ client, ownerName, canEdit, counts, children }: { client: ClientRecord; ownerName: string | null; canEdit: boolean; counts?: Partial<Record<string, number>>; children: React.ReactNode }) {
   const base = clientBase(client.id)
   const archived = Boolean(client.archived_at)
   const nextReview = client.next_review_on ?? null
@@ -75,7 +75,7 @@ export function ClientProfileFrame({ client, ownerName, canEdit, children }: { c
         ))}
       </dl>
     </>}>
-      <ClientTabNav clientId={client.id} />
+      <ClientTabNav clientId={client.id} counts={counts} />
       <div className="mt-5 space-y-5">{children}</div>
     </ClientProfileBody>
   </>

@@ -6,6 +6,7 @@ import { createServerSupabase } from '@/lib/supabase/server'
 import { LOGGED_ACTIVITY_KINDS } from '@/features/crm-workspace/vocabulary'
 import type { TimelineEntry } from '@/features/crm-workspace/types'
 import type { Asset } from '../assets-model'
+import type { ClientTabId } from '../profile-tabs'
 import { describeFileEvent, type AuditRow, type HistoryEntry } from '../file-history'
 
 const ACTIVITY_LIMIT = 500
@@ -117,4 +118,32 @@ export async function listFileHistory(clientId: string): Promise<HistoryEntry[]>
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .slice(0, HISTORY_LIMIT)
     .map((row) => describeFileEvent(row, (id) => (id ? names.get(id) ?? null : null), (id) => (id ? people.get(id) ?? 'Former member' : null)))
+}
+
+/**
+ * The number beside each tab, counted from the client's own active records. Commercial is counted only for people who may see it
+ * (the Invoices right), so a count never reveals what its tab would hide. A failed count is left out rather than breaking the page.
+ */
+export async function getClientTabCounts(clientId: string, canSeeCommercial: boolean): Promise<Partial<Record<ClientTabId, number>>> {
+  const { organization } = await getSessionContext()
+  const db = (await createServerSupabase()) as any
+  const org = organization.id
+  const count = (table: string, scope: Record<string, string>, active = true) => {
+    let query = db.from(table).select('id', { count: 'exact', head: true }).eq('organization_id', org)
+    for (const [column, value] of Object.entries(scope)) query = query.eq(column, value)
+    return active ? query.is('archived_at', null) : query
+  }
+  const [contacts, files, links, domains, legal, agreements, activities] = await Promise.all([
+    count('contacts', { client_id: clientId }),
+    count('documents', { linked_record_type: 'clients', linked_record_id: clientId }),
+    count('client_asset_links', { client_id: clientId }),
+    count('client_domains', { client_id: clientId }),
+    count('compliance_records', { client_id: clientId }),
+    canSeeCommercial ? count('client_agreements', { client_id: clientId }) : Promise.resolve(null),
+    count('activities', { client_id: clientId }, false),
+  ])
+  const n = (result: any) => (result && !result.error ? result.count ?? 0 : undefined)
+  const assets = n(files) === undefined && n(links) === undefined ? undefined : (n(files) ?? 0) + (n(links) ?? 0)
+  const counts: Partial<Record<ClientTabId, number>> = { contacts: n(contacts), assets, domains: n(domains), legal: n(legal), commercial: n(agreements), activity: n(activities) }
+  return Object.fromEntries(Object.entries(counts).filter(([, value]) => value !== undefined)) as Partial<Record<ClientTabId, number>>
 }
