@@ -65,14 +65,16 @@ export async function listClientOpportunities(clientId: string) {
   return (data ?? []) as Array<{ id: string; name: string; stage: string; expected_value: number; currency: string; expected_close: string | null }>
 }
 
-/** Recorded (not voided) payments on this client's invoices, for the year-to-date revenue chart. */
-export async function listClientPayments(clientId: string, year: number) {
+/** Recorded (not voided) payments on this client's invoices received from `from` (or ever, when null) up to `to`, for the revenue chart. */
+export async function listClientPayments(clientId: string, from: string | null, to: string) {
   const { org, db } = await context()
   const { data: invoices, error } = await db.from('invoices').select('id').eq('organization_id', org).eq('client_id', clientId)
   if (error) throw error
   const ids = (invoices ?? []).map((row: any) => row.id)
   if (!ids.length) return []
-  const { data, error: paymentError } = await db.from('payments').select('amount, received_on').eq('organization_id', org).in('invoice_id', ids).is('voided_at', null).gte('received_on', `${year}-01-01`).lte('received_on', `${year}-12-31`)
+  let query = db.from('payments').select('amount, received_on').eq('organization_id', org).in('invoice_id', ids).is('voided_at', null).lte('received_on', to)
+  if (from) query = query.gte('received_on', from)
+  const { data, error: paymentError } = await query
   if (paymentError) throw paymentError
   return (data ?? []).map((row: any) => ({ paid_on: row.received_on as string, amount: Number(row.amount) }))
 }

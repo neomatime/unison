@@ -24,12 +24,12 @@ export function Donut({ segments, centre }: { segments: Array<{ label: string; v
   )
 }
 
-export function Bars({ values, labels, format }: { values: number[]; labels: string[]; format: (value: number) => string }) {
+export function Bars({ values, labels, titles, format }: { values: number[]; labels: string[]; /** Full names for the hover text, when the labels are shortened. */ titles?: string[]; format: (value: number) => string }) {
   const max = Math.max(...values, 0)
   return (
     <div className="flex h-36 items-end gap-1.5 px-5 py-4">
       {values.map((value, index) => (
-        <div key={labels[index]} className="flex flex-1 flex-col items-center gap-1" title={`${labels[index]}: ${format(value)}`}>
+        <div key={index} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${titles?.[index] ?? labels[index]}: ${format(value)}`}>
           <div className="w-full bg-brand/80 transition-[height]" style={{ height: max ? `${Math.max(2, (value / max) * 100)}%` : '2px' }} />
           <span className="text-[0.625rem] text-muted-foreground">{labels[index]}</span>
         </div>
