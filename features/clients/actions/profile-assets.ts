@@ -8,7 +8,7 @@ import { rightDenied } from '@/features/rights/server'
 import { isUuid } from '@/lib/utils'
 import { ALLOWED_ASSET_MIME, isAssetCategory, isWebUrl, MAX_ASSET_BYTES } from '../assets-model'
 import { scannerConfigured } from '@/lib/security/clamav'
-import { documentWriter, firstBytes, scanFile } from '@/features/documents/upload-checks'
+import { documentWriter, firstBytes, recordDocumentEvent, scanFile } from '@/features/documents/upload-checks'
 import { matchesSignature } from '../file-signature'
 
 // Rights are checked here and again by the database. Files are added by the browser straight into the private bucket, then
@@ -34,10 +34,10 @@ export async function rescanAssetAction(clientId: string, id: string): Promise<A
   if (denied) return fail(denied)
   if (!isUuid(clientId) || !isUuid(id)) return fail('That record is invalid.')
   if (!scannerConfigured()) return fail('The virus scanner is not set up.')
-  const { organization, db } = await writeContext()
+  const { organization, user, db } = await writeContext()
   const { data } = await db.from('documents').select('storage_path, scan_status').eq('organization_id', organization.id).eq('linked_record_type', 'clients').eq('linked_record_id', clientId).eq('id', id).is('archived_at', null).maybeSingle()
   if (!data || (data.scan_status !== 'pending' && data.scan_status !== 'error')) return fail('That file does not need a scan.')
-  const verdict = await scanFile(documentWriter(), organization.id, id, data.storage_path)
+  const verdict = await scanFile(documentWriter(), organization.id, id, data.storage_path, user.id)
   refresh()
   return verdict === 'clean' ? { success: 'The file is clean.' } : verdict === 'infected' ? { error: 'A virus was found, so the file was removed.' } : { error: 'The scan failed again. Try later.' }
 }
@@ -59,7 +59,7 @@ export async function registerUploadsAction(clientId: string, files: UploadedFil
     const valid = validPath && (ALLOWED_ASSET_MIME as readonly string[]).includes(file.mime) && file.size > 0 && file.size <= MAX_ASSET_BYTES && text(file.name, 200)
     // The content must look like the type it claims; a file that does not is deleted from storage and refused.
     const sample = valid ? await firstBytes(db, file.storagePath) : null
-    if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); continue }
+    if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); await recordDocumentEvent(writer, { org: organization.id, actor: user.id, id: null, action: 'upload_refused', value: { name: text(file.name, 200), mime: file.mime, size: file.size, client_id: clientId } }); continue }
     const scanning = scannerConfigured()
     const { data: row, error } = await writer.from('documents').insert({
       uploaded_by: user.id, scan_status: scanning ? 'pending' : 'unscanned',
@@ -68,8 +68,9 @@ export async function registerUploadsAction(clientId: string, files: UploadedFil
       asset_category: place.category, collection_id: place.collection_id,
     }).select('id').single()
     if (error) { await db.storage.from('documents').remove([file.storagePath]); continue }
+    await recordDocumentEvent(writer, { org: organization.id, actor: user.id, id: row.id, action: 'upload', value: { name: text(file.name, 200), mime: file.mime, size: file.size, path: file.storagePath, linked_record_type: 'clients', linked_record_id: clientId, category: place.category } })
     if (scanning) {
-      const verdict = await scanFile(writer, organization.id, row.id, file.storagePath)
+      const verdict = await scanFile(writer, organization.id, row.id, file.storagePath, user.id)
       if (verdict === 'infected') { blocked++; continue }
     }
     saved++

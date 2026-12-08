@@ -7,7 +7,7 @@ import { matchesSignature } from '@/features/clients/file-signature'
 import { writeContext } from '@/features/crm-workspace/server-context'
 import { scannerConfigured } from '@/lib/security/clamav'
 import { FILE_TYPES, FILE_VISIBILITY } from '../file-categories'
-import { documentWriter, firstBytes, scanFile } from '../upload-checks'
+import { documentWriter, firstBytes, recordDocumentEvent, scanFile } from '../upload-checks'
 
 type Uploaded = { storagePath: string; name: string; mime: string; size: number }
 const text = (value: unknown, max: number) => { const v = String(value ?? '').trim(); return v ? v.slice(0, max) : null }
@@ -30,7 +30,7 @@ export async function registerDocumentUploadsAction(
     const validPath = typeof file.storagePath === 'string' && file.storagePath.startsWith(`${organization.id}/`) && !file.storagePath.includes('..')
     const valid = validPath && (ALLOWED_ASSET_MIME as readonly string[]).includes(file.mime) && file.size > 0 && file.size <= MAX_ASSET_BYTES && text(file.name, 200)
     const sample = valid ? await firstBytes(db, file.storagePath) : null
-    if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); results.push('refused'); continue }
+    if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); await recordDocumentEvent(writer, { org: organization.id, actor: user.id, id: null, action: 'upload_refused', value: { name: text(file.name, 200), mime: file.mime, size: file.size, linked_path: meta.linkedPath } }); results.push('refused'); continue }
     const scanning = scannerConfigured()
     const { data: row, error } = await writer.from('documents').insert({
       organization_id: organization.id, uploaded_by: user.id, display_name: text(file.name, 200), storage_path: file.storagePath, mime_type: file.mime, file_size: file.size,
@@ -40,7 +40,8 @@ export async function registerDocumentUploadsAction(
       scan_status: scanning ? 'pending' : 'unscanned',
     }).select('id').single()
     if (error) { await db.storage.from('documents').remove([file.storagePath]); results.push('refused'); continue }
-    if (scanning && (await scanFile(writer, organization.id, row.id, file.storagePath)) === 'infected') { results.push('blocked'); continue }
+    await recordDocumentEvent(writer, { org: organization.id, actor: user.id, id: row.id, action: 'upload', value: { name: text(file.name, 200), mime: file.mime, size: file.size, path: file.storagePath, linked_record_type: text(meta.linkedType, 60), classification: meta.classification, confidentiality: meta.confidentiality } })
+    if (scanning && (await scanFile(writer, organization.id, row.id, file.storagePath, user.id)) === 'infected') { results.push('blocked'); continue }
     kept++
     results.push('saved')
   }

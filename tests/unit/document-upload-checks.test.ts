@@ -29,3 +29,17 @@ test('file records are written only by the server: the browser cannot insert or 
   }
   assert.match(readFileSync('features/documents/upload-checks.ts', 'utf8'), /createAdminSupabase\(\) as any/)
 })
+
+test('uploads, scans and refusals are audited under the real user, and the trigger skips the service role', () => {
+  const sql = readFileSync('supabase/migrations/20261206100000_documents_upload_audit.sql', 'utf8')
+  assert.match(sql, /when \(current_user <> 'service_role'\) execute function public\.record_audit_event\(\)/)
+  const checks = readFileSync('features/documents/upload-checks.ts', 'utf8')
+  assert.match(checks, /action: 'upload' \| 'scan' \| 'upload_refused'/)
+  assert.match(checks, /action: 'scan'/)
+  for (const file of ['features/clients/actions/profile-assets.ts', 'features/documents/actions/register-uploads.ts']) {
+    const source = readFileSync(file, 'utf8')
+    assert.match(source, /action: 'upload'/)
+    assert.match(source, /action: 'upload_refused'/)
+    assert.doesNotMatch(source, /scanFile\([^)]*(?<!user\.id)\)\)?\s*(===|;)/, 'every scan names the acting user')
+  }
+})
