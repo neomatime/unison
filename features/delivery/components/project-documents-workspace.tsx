@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useShellContext } from '@/components/layout/shell-context'
 import { WorkPage } from '@/components/shared/work-page'
 import { createBrowserSupabase } from '@/lib/supabase/client'
+import { registerDocumentUploadsAction } from '@/features/documents/actions/register-uploads'
 import { FILE_TYPES, FILE_VISIBILITY, fileTypeLabel, fileVisibilityLabel } from '@/features/documents/file-categories'
 import { Dropdown } from '@/components/ui/select'
 
@@ -105,6 +106,7 @@ export function DocumentUploadPage({ returnHref }: { returnHref: string }) {
     setUploading(true)
     setMessage('')
     let successCount = 0
+    const stored: Array<{ id: string; storagePath: string; name: string; mime: string; size: number }> = []
     for (const item of pending) {
       setQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, state: 'uploading', error: undefined } : entry))
       const safeName = item.file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'document'
@@ -114,27 +116,17 @@ export function DocumentUploadPage({ returnHref }: { returnHref: string }) {
         setQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, state: 'error', error: uploadError.message } : entry))
         continue
       }
-      const { error: metadataError } = await (supabase as any).from('documents').insert({
-        organization_id: organization.id,
-        display_name: item.file.name,
-        storage_path: storagePath,
-        mime_type: item.file.type,
-        file_size: item.file.size,
-        classification,
-        confidentiality,
-        description: description.trim() || null,
-        linked_record_type: linked.type,
-        linked_record_id: linked.id,
-        linked_path: returnHref,
-      })
-      if (metadataError) {
-        await supabase.storage.from('documents').remove([storagePath])
-        setQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, state: 'error', error: metadataError.message } : entry))
-        continue
-      }
-      successCount += 1
-      setQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, state: 'complete', error: undefined } : entry))
+      stored.push({ id: item.id, storagePath, name: item.file.name, mime: item.file.type, size: item.file.size })
     }
+    // The server checks each file's type and content, scans it, and only then records it.
+    const outcome = stored.length ? await registerDocumentUploadsAction(stored.map(({ id: _id, ...file }) => file), { classification, confidentiality, description: description.trim() || null, linkedType: linked.type, linkedId: linked.id, linkedPath: returnHref }) : { results: [] as Array<'saved' | 'refused' | 'blocked'>, error: undefined }
+    if (outcome.error) await supabase.storage.from('documents').remove(stored.map((item) => item.storagePath))
+    stored.forEach((item, index) => {
+      const result = outcome.error ? 'refused' : outcome.results[index] ?? 'refused'
+      if (result === 'saved') successCount += 1
+      const error = result === 'saved' ? undefined : result === 'blocked' ? 'A virus was found, so the file was removed.' : outcome.error ?? 'This file was refused: its content does not match its type.'
+      setQueue((current) => current.map((entry) => entry.id === item.id ? { ...entry, state: result === 'saved' ? 'complete' : 'error', error } : entry))
+    })
     setUploading(false)
     if (successCount) {
       await (supabase as any).from('notifications').insert({ organization_id: organization.id, category: 'Documents', title: `${successCount} document${successCount === 1 ? '' : 's'} uploaded`, body: `Files were added to ${returnHref}.`, href: returnHref })

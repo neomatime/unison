@@ -7,8 +7,9 @@ import type { ActionState } from '@/features/crm-workspace/types'
 import { rightDenied } from '@/features/rights/server'
 import { isUuid } from '@/lib/utils'
 import { ALLOWED_ASSET_MIME, isAssetCategory, isWebUrl, MAX_ASSET_BYTES } from '../assets-model'
-import { scannerConfigured, scanSignedUrl } from '@/lib/security/clamav'
-import { matchesSignature, SIGNATURE_SAMPLE_BYTES } from '../file-signature'
+import { scannerConfigured } from '@/lib/security/clamav'
+import { firstBytes, scanFile } from '@/features/documents/upload-checks'
+import { matchesSignature } from '../file-signature'
 
 // Rights are checked here and again by the database. Files are added by the browser straight into the private bucket, then
 // registered here so the right, the file type and the storage path are checked on the server before a row exists.
@@ -25,25 +26,6 @@ async function placement(db: any, org: string, clientId: string, categoryRaw: st
   const { data } = await db.from('client_asset_collections').select('id').eq('organization_id', org).eq('client_id', clientId).eq('id', collectionRaw).is('archived_at', null).maybeSingle()
   if (!data) return { error: 'That collection no longer exists.' }
   return { category: 'Custom Assets', collection_id: collectionRaw }
-}
-
-/** The first bytes of an uploaded object, read through a short-lived link, so its content can be checked against its declared type. */
-async function firstBytes(db: any, path: string): Promise<Uint8Array | null> {
-  const { data } = await db.storage.from('documents').createSignedUrl(path, 30)
-  if (!data?.signedUrl) return null
-  const response = await fetch(data.signedUrl, { headers: { Range: `bytes=0-${SIGNATURE_SAMPLE_BYTES - 1}` } })
-  if (!response.ok) return null
-  return new Uint8Array(await response.arrayBuffer()).slice(0, SIGNATURE_SAMPLE_BYTES)
-}
-
-/** Scans one stored file and records the result. Infected files are deleted from storage and archived. A failed scan leaves the file blocked. */
-async function scanFile(db: any, org: string, id: string, path: string): Promise<'clean' | 'infected' | 'error'> {
-  const { data } = await db.storage.from('documents').createSignedUrl(path, 120)
-  const verdict = data?.signedUrl ? await scanSignedUrl(data.signedUrl) : { status: 'error' as const, detail: 'No link could be made for the scan.' }
-  const patch: Record<string, unknown> = { scan_status: verdict.status, scan_detail: verdict.detail, scanned_at: new Date().toISOString() }
-  if (verdict.status === 'infected') { patch.archived_at = new Date().toISOString(); await db.storage.from('documents').remove([path]) }
-  await db.from('documents').update(patch).eq('organization_id', org).eq('id', id)
-  return verdict.status
 }
 
 /** Tries again for a file whose scan is still pending or failed. */

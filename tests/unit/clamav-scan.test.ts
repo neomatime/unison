@@ -41,7 +41,7 @@ test('the scanner service accepts only its own token and only storage links', ()
 test('uploads are scanned, infected files are removed, and blocked files are not handed out', () => {
   const actions = readFileSync('features/clients/actions/profile-assets.ts', 'utf8')
   assert.match(actions, /scan_status: scanning \? 'pending' : 'unscanned'/)
-  assert.match(actions, /verdict\.status === 'infected'[\s\S]{0,160}remove\(\[path\]\)/)
+  assert.match(readFileSync('features/documents/upload-checks.ts', 'utf8'), /verdict\.status === 'infected'[\s\S]{0,160}remove\(\[path\]\)/)
   assert.match(actions, /rescanAssetAction/)
   assert.match(readFileSync('app/api/documents/[documentId]/download/route.ts', 'utf8'), /canOpen\(document\.scan_status\)/)
   assert.match(readFileSync('lib/security/clamav.ts', 'utf8'), /status: 'error', detail: 'The scanner could not be reached\.'/)

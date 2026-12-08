@@ -40,7 +40,8 @@ test('imports and exports use real tabular and document formats', () => {
 
 test('documents, search, notifications and support are persistent', () => {
   assert.match(documents, /storage\.from\('documents'\)\.upload/)
-  assert.match(documents, /from\('documents'\)\.insert/)
+  assert.match(documents, /registerDocumentUploadsAction\(/)
+  assert.match(readFileSync('features/documents/actions/register-uploads.ts', 'utf8'), /from\('documents'\)\.insert/)
   assert.match(utilities, /fetch\('\/api\/notifications'/)
   assert.match(utilities, /fetch\(`\/api\/search/)
   assert.match(utilities, /postgres_changes/)
