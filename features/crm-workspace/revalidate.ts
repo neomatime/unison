@@ -11,6 +11,6 @@ export function revalidateWorkspacePages() {
   revalidatePath('/(unison)/commercial/leads/[leadId]', 'page')
   revalidatePath('/(unison)/commercial/sales/[opportunityId]', 'page')
   revalidatePath('/(unison)/commercial/quotes/[quoteId]', 'page')
-  revalidatePath('/(unison)/operations/clients/[clientId]', 'page')
+  revalidatePath('/(unison)/operations/clients/[clientId]', 'layout')
   revalidatePath('/overview')
 }

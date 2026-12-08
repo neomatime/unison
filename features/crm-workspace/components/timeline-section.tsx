@@ -105,7 +105,7 @@ function KindSelect({ defaultValue }: { defaultValue?: string }) {
   )
 }
 
-function LogActivityForm({ kind, id }: { kind: ParentKind; id: string }) {
+export function LogActivityForm({ kind, id }: { kind: ParentKind; id: string }) {
   const [state, action, pending] = useActionState(logActivityAction.bind(null, kind, id), undefined)
   // React resets the form after a save; remounting the date field with it clears the picker too.
   const [savedCount, setSavedCount] = useState(0)
@@ -126,7 +126,7 @@ function LogActivityForm({ kind, id }: { kind: ParentKind; id: string }) {
   )
 }
 
-function EditEntryForm({ entry, onDone }: { entry: TimelineEntry; onDone: () => void }) {
+export function EditEntryForm({ entry, onDone }: { entry: TimelineEntry; onDone: () => void }) {
   const [state, action, pending] = useActionState(updateActivityAction.bind(null, entry.id), undefined)
   useEffect(() => {
     if (state?.success) onDone()

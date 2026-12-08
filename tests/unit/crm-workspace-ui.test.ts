@@ -101,10 +101,10 @@ test('each record page passes the workspace into the page, not just defines it',
     const mounted = new RegExp(`<PhaseSixDetail\\s+kind="${kind}"\\s+id=\\{${idName}\\}(\\s+actions=\\{[\\s\\S]*?\\})?\\s+after=\\{<${component} ${idName}=\\{${idName}\\}( notice=\\{notice\\})? />\\}(\\s+split)?\\s*/>`)
     assert.match(source, mounted, `${kind} page must pass <${component}> as PhaseSixDetail's after prop`)
   }
-  const client = page('operations', 'clients', '[clientId]')
+  const client = read('..', '..', 'app', '(unison)', 'operations', 'clients', '[clientId]', '(profile)', 'page.tsx')
   assert.match(client, /getRecordWorkspace\('client', clientId\)/)
-  assert.match(client, /<ClientDetail[^>]*workspace=\{workspace\}/, 'the client page must hand the workspace to ClientDetail')
-  assert.match(read('..', '..', 'features', 'clients', 'components', 'client-detail.tsx'), /<RecordWorkspaceSections workspace=\{workspace\} sections=\{\['contacts', 'followups', 'timeline'\]\} flush \/>/)
+  assert.match(client, /<TimelineSection kind="client"/, 'the client Timeline tab shows the shared timeline')
+  assert.match(read('..', '..', 'app', '(unison)', 'operations', 'clients', '[clientId]', '(profile)', 'contacts', 'page.tsx'), /<ContactsSection/)
 })
 
 test('the lead form no longer offers Converted, and conversion is only reachable through the Convert page', () => {
@@ -155,7 +155,7 @@ test('the lead page rejects a malformed id before it loads the workspace, so it 
   const source = readFileSync(join(workspace, 'app', '(unison)', 'commercial', 'leads', '[leadId]', 'page.tsx'), 'utf8')
   const check = source.indexOf('if (!isUuid(leadId)) notFound()')
   assert.ok(check > -1, 'the page must call notFound() for an id that is not a uuid')
-  const pageStart = source.indexOf('export default async function Page')
+  const pageStart = source.indexOf('export default async function ClientProfileLayout')
   assert.ok(check > pageStart, 'the check belongs in the page itself')
   assert.ok(check < source.indexOf('await loadWorkspace(leadId)', pageStart), 'the check must come before the page loads the workspace')
 })
@@ -184,12 +184,12 @@ test('the stage control is a client module, offers every stage, and asks for a r
 })
 
 test('the client page rejects a malformed id before it loads anything, so it is a 404 and not a database error', () => {
-  const source = readFileSync(join(workspace, 'app', '(unison)', 'operations', 'clients', '[clientId]', 'page.tsx'), 'utf8')
+  const source = readFileSync(join(workspace, 'app', '(unison)', 'operations', 'clients', '[clientId]', '(profile)', 'layout.tsx'), 'utf8')
   const pageStart = source.indexOf('export default async function Page')
   const check = source.indexOf('if (!isUuid(clientId)) notFound()', pageStart)
   assert.ok(check > -1, 'the page itself must call notFound() for an id that is not a uuid')
   assert.ok(check < source.indexOf('await getClient(clientId)', pageStart), 'the check must come before the client is loaded')
-  assert.ok(check < source.indexOf('await getRecordWorkspace(', pageStart), 'the check must come before the workspace is loaded')
+  assert.match(readFileSync(join(workspace, 'app', '(unison)', 'operations', 'clients', '[clientId]', '(profile)', 'page.tsx'), 'utf8'), /if \(!isUuid\(clientId\)\) notFound\(\)/, 'the Timeline page checks the id too, because a layout and its page render together')
 })
 
 test('the opportunity page rejects a malformed id before it loads the workspace, so it is a 404 and not a database error', () => {

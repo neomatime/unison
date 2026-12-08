@@ -51,7 +51,7 @@ test('convert lead keeps redirect() outside any try/catch and maps every databas
 
 test('page revalidation patterns name the (unison) route group, because a page cache tag is its route file path', () => {
   const source = read(`${ROOT}/revalidate.ts`)
-  const patterns = [...source.matchAll(/revalidatePath\('([^']+\[[^']+)', 'page'\)/g)].map((match) => match[1])
+  const patterns = [...source.matchAll(/revalidatePath\('([^']+\[[^']+)', '(?:page|layout)'\)/g)].map((match) => match[1])
   assert.equal(patterns.length, 4, 'leads, opportunities, quotes and clients')
   for (const pattern of patterns) assert.ok(pattern.startsWith('/(unison)/'), `${pattern} must include the route group`)
 })

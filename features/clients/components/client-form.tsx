@@ -46,6 +46,7 @@ export function ClientForm({ mode, client, action }: { mode: 'create' | 'edit'; 
         <TextField name="contactEmail" label="Contact email" type="email" defaultValue={client?.contact_email} />
         <TextField name="contactPhone" label="Contact phone" type="tel" defaultValue={client?.contact_phone} />
         <TextField name="billingEmail" label="Billing email" type="email" defaultValue={client?.billing_email} />
+        {mode === 'edit' ? <TextField name="nextReviewOn" label="Next review date" type="date" defaultValue={(client as { next_review_on?: string | null } | undefined)?.next_review_on} /> : null}
       </FormSection>
 
       <FormSection title="Billing address and VAT" description="Printed on quotes and invoices. Copied onto a document when it is sent or issued.">

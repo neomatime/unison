@@ -23,6 +23,7 @@ export async function updateClientAction(id: string, _prev: { error?: string } |
     contact_email: parsed.data.contactEmail,
     contact_phone: parsed.data.contactPhone,
     billing_email: parsed.data.billingEmail,
+
     // These columns are not in types/database.ts until the types are regenerated; the cast keeps the typed insert compiling.
     ...({
       address_line1: parsed.data.addressLine1,
@@ -31,6 +32,7 @@ export async function updateClientAction(id: string, _prev: { error?: string } |
       postal_code: parsed.data.postalCode,
       country: parsed.data.country,
       vat_number: parsed.data.vatNumber,
+      next_review_on: parsed.data.nextReviewOn,
     } as {}),
     notes: parsed.data.notes,
     status: parsed.data.status,

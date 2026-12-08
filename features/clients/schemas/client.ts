@@ -17,6 +17,7 @@ export const clientInputSchema = z.object({
   country: optionalText,
   vatNumber: optionalText,
   notes: optionalText,
+  nextReviewOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid review date.').optional().or(z.literal('')).transform((v) => v || null),
   status: z.enum(['Onboarding', 'Active', 'Archived']).default('Onboarding'),
   health: z.enum(['New', 'Healthy', 'Watch', 'Stable', 'At Risk']).default('New'),
   engagementType: z.enum(['Retainer', 'Project', 'Vesper', 'Vesper + Retainer', 'Vesper + Project', 'Vesper + Retainer + Project']).optional().or(z.literal('')).transform((v) => v || null),
