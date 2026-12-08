@@ -24,8 +24,6 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
   const client = await getClient(clientId)
   if (!client) notFound()
   const [data, { entries }, canEdit] = await Promise.all([getClientOverview(clientId), listClientActivities(clientId), myRight('clients', 'edit')])
-  // These columns are not in the generated database types yet.
-  const written = client as unknown as { relationship_summary: string | null; strategic_notes: string | null; key_priorities: string | null }
   const tab = (id: Parameters<typeof clientTabHref>[1]) => clientTabHref(clientId, id)
   const link = 'text-xs font-semibold text-brand hover:underline'
   const stats: Array<[string, React.ReactNode]> = [
@@ -40,7 +38,7 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
     </div>
 
     <div className="grid gap-5 xl:grid-cols-2">
-      <RelationshipSummary clientId={clientId} canEdit={canEdit} summary={written.relationship_summary} strategicNotes={written.strategic_notes} keyPriorities={written.key_priorities} generalNotes={client.notes}
+      <RelationshipSummary clientId={clientId} canEdit={canEdit} summary={client.relationship_summary} strategicNotes={client.strategic_notes} keyPriorities={client.key_priorities} generalNotes={client.notes}
         factLine={`${client.name}${client.industry ? ` is a ${client.industry.toLowerCase()} client` : ' is a client'}${engagementLabel(client.engagement_type) ? ` on ${engagementLabel(client.engagement_type)}` : ''}, since ${formatDate(client.created_at)}.`} />
 
       <WorkspaceSection title="Key contacts" action={<Link href={tab('contacts')} className={link}>View all</Link>}>

@@ -20,7 +20,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 export function ClientProfileFrame({ client, ownerName, canEdit, children }: { client: ClientRecord; ownerName: string | null; canEdit: boolean; children: React.ReactNode }) {
   const base = clientBase(client.id)
   const archived = Boolean(client.archived_at)
-  const nextReview = (client as { next_review_on?: string | null }).next_review_on ?? null
+  const nextReview = client.next_review_on ?? null
   const facts = ([
     ['Client health', client.health],
     ['Industry', client.industry],
