@@ -115,6 +115,18 @@ test('portal responses carry the four headers', async () => {
   assert.deepEqual(await config.redirects(), [{ source: '/sign-up', destination: '/sign-in', permanent: false }])
 })
 
+test('every response carries the baseline security headers, and the portal rules come after them', async () => {
+  const rules = await (await loadNextConfig()).headers()
+  const all = rules.findIndex((rule) => rule.source === '/:path*')
+  const portal = rules.findIndex((rule) => rule.source === '/q/:path*')
+  assert.ok(all >= 0 && all < portal, 'the baseline rule is first so the portal values win')
+  const sent = Object.fromEntries(rules[all].headers.map((header) => [header.key, header.value]))
+  assert.equal(sent['X-Content-Type-Options'], 'nosniff')
+  assert.equal(sent['X-Frame-Options'], 'DENY')
+  assert.match(sent['Strict-Transport-Security'], /max-age=\d{8,}/)
+  assert.ok(sent['Referrer-Policy'] && sent['Permissions-Policy'])
+})
+
 test('the pdf route is traced with the brand images', async () => {
   // The key is a glob over the route path, so the brackets of the dynamic segment are escaped: two backslashes in the file.
   assert.ok(nextConfigSource.includes("'/q/\\\\[token\\\\]/pdf': ['./public/brand/**/*']"), 'the portal pdf route lists the brand images')

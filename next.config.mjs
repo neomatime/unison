@@ -27,6 +27,17 @@ const nextConfig = {
   // indexes, referrer headers and frames. "/q/:path*" matches /q as well as everything under it.
   async headers() {
     return [
+      // Every response (HIMARK-ENG-001 SEC-006). The rules below it set the stricter portal values afterwards.
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+        ],
+      },
       {
         source: '/q/:path*',
         headers: [
