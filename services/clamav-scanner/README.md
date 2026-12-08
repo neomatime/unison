@@ -4,7 +4,7 @@ A small service that scans uploaded client files with ClamAV. UNISON gives it a 
 scans it, and answers `clean`, `infected` or `error`. It holds no storage credentials.
 
 ## Deploy
-Any host that runs a container with about 1.5 GB of memory (ClamAV loads its signature database into memory) works: Fly.io,
+Any host that runs a container with about 3 GB of memory (ClamAV loads its signature database into memory, and 2 GB was killed for running out) works: Fly.io,
 Railway, Render, or a small VPS.
 
 1. Build and run `services/clamav-scanner/Dockerfile`.
