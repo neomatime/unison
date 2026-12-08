@@ -43,3 +43,8 @@ test('uploads, scans and refusals are audited under the real user, and the trigg
     assert.doesNotMatch(source, /scanFile\([^)]*(?<!user\.id)\)\)?\s*(===|;)/, 'every scan names the acting user')
   }
 })
+
+test('the audit log accepts every action the upload code writes', () => {
+  const sql = readFileSync('supabase/migrations/20261207100000_audit_events_document_actions.sql', 'utf8')
+  for (const action of ['upload', 'scan', 'upload_refused']) assert.match(sql, new RegExp(`'${action}'`))
+})
