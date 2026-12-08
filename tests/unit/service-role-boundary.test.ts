@@ -74,6 +74,10 @@ export const SERVICE_ROLE_REQUEST_PATHS = [
   // The monthly invoice runner has no session: the host's cron calls it with a shared secret. It issues and emails only what the
   // database has already chosen, through functions granted to the service role alone, so RLS has no user to scope to.
   'features/billing-runner/run-billing.ts',
+  // File records are written only here, after the upload actions have checked rights, path, type, size and content and scanned the
+  // file. RLS cannot tell a server action from a browser (both are the signed-in user), so the database refuses the user's own
+  // inserts and edits to the checked fields (20261205100000_documents_server_only_writes.sql).
+  'features/documents/upload-checks.ts',
 ]
 
 test('only allowlisted request paths import the service-role client', () => {
@@ -101,6 +105,7 @@ test('the allowlist is exactly the known request-path callers', () => {
     'app/api/integrations/website-enquiries/route.ts',
     'app/api/integrations/website-leads/route.ts',
     'features/billing-runner/run-billing.ts',
+    'features/documents/upload-checks.ts',
     'features/internal-provisioning/actions/provision-organization.ts',
     'features/prospect-engagement/public-data.ts',
     'lib/invitations/create-invited-account.ts',

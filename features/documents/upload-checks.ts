@@ -1,7 +1,14 @@
 import 'server-only'
 
 import { scanSignedUrl } from '@/lib/security/clamav'
+import { createAdminSupabase } from '@/lib/supabase/admin'
 import { SIGNATURE_SAMPLE_BYTES } from '@/features/clients/file-signature'
+
+/**
+ * The only writer of file records. The database refuses a signed-in browser's insert, and any change to a file's path, type, size,
+ * owner or scan result, so a record exists only after the server has checked the file. Use it after rights and content are checked.
+ */
+export const documentWriter = () => createAdminSupabase() as any
 
 /** The first bytes of an uploaded object, read through a short-lived link, so its content can be checked against its declared type. */
 export async function firstBytes(db: any, path: string): Promise<Uint8Array | null> {

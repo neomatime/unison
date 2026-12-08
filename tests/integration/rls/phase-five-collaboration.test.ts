@@ -29,9 +29,15 @@ test('members can create persistent collaboration records in their organization'
   const { data: ticket, error: ticketError } = await client.from('support_tickets').insert({ organization_id: orgA, submitted_by: memberA.id, subject: 'Phase five support request', description: 'Please investigate this persistent collaboration test.' }).select('id').single()
   assert.equal(ticketError, null)
   assert.ok(ticket)
-  const { data: document, error: documentError } = await client.from('documents').insert({ organization_id: orgA, uploaded_by: memberA.id, display_name: 'phase-five-evidence.pdf', storage_path: `${orgA}/phase-five-evidence.pdf`, mime_type: 'application/pdf', file_size: 128 }).select('id').single()
+  const documentRow = { organization_id: orgA, uploaded_by: memberA.id, display_name: 'phase-five-evidence.pdf', storage_path: `${orgA}/phase-five-evidence.pdf`, mime_type: 'application/pdf', file_size: 128 }
+  // A signed-in member cannot record a file themselves: only the server does, after checking and scanning it.
+  const { error: directInsertError } = await client.from('documents').insert(documentRow)
+  assert.ok(directInsertError, 'a browser insert into documents is refused')
+  const { data: document, error: documentError } = await admin.from('documents').insert(documentRow).select('id').single()
   assert.equal(documentError, null)
   assert.ok(document)
+  const { error: scanForgeError } = await client.from('documents').update({ scan_status: 'clean' }).eq('id', document.id)
+  assert.ok(scanForgeError, 'a member cannot mark a file clean')
   const { data: notification, error: notificationError } = await client.from('notifications').insert({ organization_id: orgA, user_id: memberA.id, category: 'Support', title: 'Phase five notification' }).select('id').single()
   assert.equal(notificationError, null)
   assert.ok(notification)

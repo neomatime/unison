@@ -8,7 +8,7 @@ import { rightDenied } from '@/features/rights/server'
 import { isUuid } from '@/lib/utils'
 import { ALLOWED_ASSET_MIME, isAssetCategory, isWebUrl, MAX_ASSET_BYTES } from '../assets-model'
 import { scannerConfigured } from '@/lib/security/clamav'
-import { firstBytes, scanFile } from '@/features/documents/upload-checks'
+import { documentWriter, firstBytes, scanFile } from '@/features/documents/upload-checks'
 import { matchesSignature } from '../file-signature'
 
 // Rights are checked here and again by the database. Files are added by the browser straight into the private bucket, then
@@ -37,7 +37,7 @@ export async function rescanAssetAction(clientId: string, id: string): Promise<A
   const { organization, db } = await writeContext()
   const { data } = await db.from('documents').select('storage_path, scan_status').eq('organization_id', organization.id).eq('linked_record_type', 'clients').eq('linked_record_id', clientId).eq('id', id).is('archived_at', null).maybeSingle()
   if (!data || (data.scan_status !== 'pending' && data.scan_status !== 'error')) return fail('That file does not need a scan.')
-  const verdict = await scanFile(db, organization.id, id, data.storage_path)
+  const verdict = await scanFile(documentWriter(), organization.id, id, data.storage_path)
   refresh()
   return verdict === 'clean' ? { success: 'The file is clean.' } : verdict === 'infected' ? { error: 'A virus was found, so the file was removed.' } : { error: 'The scan failed again. Try later.' }
 }
@@ -48,7 +48,8 @@ export async function registerUploadsAction(clientId: string, files: UploadedFil
   const denied = await rightDenied('clients', 'create')
   if (denied) return fail(denied)
   if (!isUuid(clientId) || !Array.isArray(files) || !files.length || files.length > 20) return fail('That upload is invalid.')
-  const { organization, db } = await writeContext()
+  const { organization, user, db } = await writeContext()
+  const writer = documentWriter()
   const place = await placement(db, organization.id, clientId, meta.category, meta.collectionId)
   if ('error' in place) return fail(place.error)
   let saved = 0
@@ -60,15 +61,15 @@ export async function registerUploadsAction(clientId: string, files: UploadedFil
     const sample = valid ? await firstBytes(db, file.storagePath) : null
     if (!valid || !sample || !matchesSignature(file.mime, sample)) { if (validPath) await db.storage.from('documents').remove([file.storagePath]); continue }
     const scanning = scannerConfigured()
-    const { data: row, error } = await db.from('documents').insert({
-      scan_status: scanning ? 'pending' : 'unscanned',
+    const { data: row, error } = await writer.from('documents').insert({
+      uploaded_by: user.id, scan_status: scanning ? 'pending' : 'unscanned',
       organization_id: organization.id, display_name: text(file.name, 200), storage_path: file.storagePath, mime_type: file.mime, file_size: file.size,
       description: text(meta.description, 500), linked_record_type: 'clients', linked_record_id: clientId, linked_path: `/operations/clients/${clientId}/assets`,
       asset_category: place.category, collection_id: place.collection_id,
     }).select('id').single()
     if (error) { await db.storage.from('documents').remove([file.storagePath]); continue }
     if (scanning) {
-      const verdict = await scanFile(db, organization.id, row.id, file.storagePath)
+      const verdict = await scanFile(writer, organization.id, row.id, file.storagePath)
       if (verdict === 'infected') { blocked++; continue }
     }
     saved++

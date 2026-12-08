@@ -354,6 +354,7 @@ test('portal-client still holds the service role, and every service-role file re
     'app/api/integrations/website-enquiries/route.ts',
     'app/api/integrations/website-leads/route.ts',
     'features/billing-runner/run-billing.ts',
+    'features/documents/upload-checks.ts',
     'features/internal-provisioning/actions/provision-organization.ts',
     'features/prospect-engagement/public-data.ts',
     'lib/invitations/create-invited-account.ts',
