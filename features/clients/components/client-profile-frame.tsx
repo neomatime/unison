@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/utils'
 import { clientBase } from '../profile-tabs'
 import { engagementLabel } from '../engagement'
 import type { ClientRecord } from '../queries/get-client'
+import { ClientProfileBody } from './client-profile-body'
 import { ClientTabNav } from './client-tab-nav'
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join('') || '?'
@@ -60,25 +61,22 @@ export function ClientProfileFrame({ client, ownerName, canEdit, children }: { c
       <div><p className="text-xs text-muted-foreground">Next review</p><p className="mt-1 text-sm text-foreground">{nextReview ? formatDate(nextReview) : 'Not scheduled'}</p></div>
     </section>
 
-    <div className="mt-5 grid gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start">
-      <aside aria-label="Client details" className="border border-border bg-card p-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-foreground">Details</h2>
-          <StatusDot status={client.status} />
-        </div>
-        <dl className="mt-4 space-y-5">
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-1 text-sm break-words whitespace-pre-wrap text-foreground">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </aside>
-      <div className="min-w-0">
-        <ClientTabNav clientId={client.id} />
-        <div className="mt-5 space-y-5">{children}</div>
+    <ClientProfileBody details={<>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium text-foreground">Details</h2>
+        <StatusDot status={client.status} />
       </div>
-    </div>
+      <dl className="mt-4 space-y-5">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-sm break-words whitespace-pre-wrap text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>}>
+      <ClientTabNav clientId={client.id} />
+      <div className="mt-5 space-y-5">{children}</div>
+    </ClientProfileBody>
   </>
 }
