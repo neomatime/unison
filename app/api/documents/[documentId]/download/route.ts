@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { getSessionContext } from '@/lib/auth/get-session-context'
 import { createServerSupabase } from '@/lib/supabase/server'
 
-export async function GET(_request: Request, { params }: { params: Promise<{ documentId: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ documentId: string }> }) {
   try {
     const { organization } = await getSessionContext()
     const { documentId } = await params
@@ -20,7 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ doc
 
     const { data, error: signedUrlError } = await supabase.storage
       .from(document.storage_bucket)
-      .createSignedUrl(document.storage_path, 60)
+      .createSignedUrl(document.storage_path, 60, new URL(request.url).searchParams.get('download') === '1' ? { download: true } : undefined)
     if (signedUrlError) return NextResponse.json({ message: signedUrlError.message }, { status: 422 })
     return NextResponse.redirect(data.signedUrl, { status: 307 })
   } catch (error) {

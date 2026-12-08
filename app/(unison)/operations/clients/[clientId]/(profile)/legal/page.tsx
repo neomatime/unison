@@ -23,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
     { name: 'category', label: 'Category', type: 'select', options: CATEGORIES },
     { name: 'status', label: 'Verification', type: 'select', options: ['Unverified', 'Verified', 'Non-compliant', 'Not applicable'] },
     { name: 'issued_on', label: 'Issue date', type: 'date' }, { name: 'expires_on', label: 'Expiry date', type: 'date' },
-    { name: 'document_id', label: 'Supporting file (from Client Assets)', type: 'select', options: [{ value: '', label: 'No file' }, ...assets.map((a) => ({ value: a.id, label: a.name }))] },
+    { name: 'document_id', label: 'Supporting file (from Client Assets)', type: 'select', options: [{ value: '', label: 'No file' }, ...assets.filter((a) => a.kind === 'file').map((a) => ({ value: a.id, label: a.name }))] },
     { name: 'notes', label: 'Notes', type: 'textarea' },
   ]
   const fileName = new Map(assets.map((a) => [a.id, a.name]))

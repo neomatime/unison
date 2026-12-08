@@ -1,44 +1,57 @@
-import { notFound } from 'next/navigation'
-import { isUuid } from '@/lib/utils'
 import Link from 'next/link'
-import { Download, FileText, Upload } from 'lucide-react'
+import { notFound } from 'next/navigation'
 
-import { listClientAssets } from '@/features/clients/queries/client-profile-data'
+import { AssetsWorkspace } from '@/features/clients/components/assets-workspace'
+import { Donut } from '@/features/clients/components/profile-bits'
+import { assetStats } from '@/features/clients/assets-model'
 import { clientTabHref } from '@/features/clients/profile-tabs'
+import { daysUntil, EXPIRY_WINDOW_DAYS } from '@/features/clients/profile-models'
+import { listClientAssets, listCollections } from '@/features/clients/queries/client-profile-data'
+import { listCompliance, listDomains, listIdentifiers, todayInSouthAfrica } from '@/features/clients/queries/client-profile-records'
 import { WorkspaceSection } from '@/features/crm-workspace/components/workspace-section'
-import { fileTypeLabel } from '@/features/documents/file-categories'
-import { formatDate } from '@/lib/utils'
+import { myRight } from '@/features/rights/server'
+import { formatDate, isUuid } from '@/lib/utils'
 
-const bytes = (value: number) => value < 1024 ? `${value} B` : value < 1024 ** 2 ? `${(value / 1024).toFixed(1)} KB` : `${(value / 1024 ** 2).toFixed(1)} MB`
-
-// Client Assets: the files stored against this client (and no other client's).
+// Client Assets: the central repository for this client's files and links. Legal records and agreements point at these files.
 export default async function Page({ params }: { params: Promise<{ clientId: string }> }) {
   const { clientId } = await params
   if (!isUuid(clientId)) notFound()
-  const assets = await listClientAssets(clientId)
-  const upload = `/records/documents/upload?return=${encodeURIComponent(clientTabHref(clientId, 'assets'))}`
+  const today = todayInSouthAfrica()
+  const [assets, collections, domains, records, identifiers, canCreate, canEdit, canDelete] = await Promise.all([
+    listClientAssets(clientId), listCollections(clientId), listDomains(clientId), listCompliance(clientId), listIdentifiers(clientId),
+    myRight('clients', 'create'), myRight('clients', 'edit'), myRight('clients', 'delete'),
+  ])
+  const stats = assetStats(assets)
+  const primary = domains.find((d) => d.purpose === 'Primary Website') ?? domains[0]
+  const cipc = identifiers.find((i) => i.kind === 'CIPC registration')
+  const annual = records.find((r) => /annual return/i.test(r.name) && r.expires_on)
+  const bbbee = records.find((r) => /b-?bbee/i.test(r.name))
+  const keyRecords: Array<[string, string | null]> = [
+    ['Primary domain', primary?.domain ?? null], ['CIPC registration', cipc?.value ?? null],
+    ['Annual return due', annual?.expires_on ? formatDate(annual.expires_on) : null],
+    ['B-BBEE certificate', bbbee ? `${bbbee.status}${bbbee.expires_on ? `, valid until ${formatDate(bbbee.expires_on)}` : ''}` : null],
+  ]
+  const reminders = [
+    ...domains.filter((d) => d.status === 'Active' && d.expires_on).map((d) => ({ label: `${d.domain}: domain renewal`, date: d.expires_on! })),
+    ...records.filter((r) => r.expires_on && r.status !== 'Not applicable').map((r) => ({ label: `${r.name}: expires`, date: r.expires_on! })),
+  ].map((r) => ({ ...r, left: daysUntil(r.date, today)! })).filter((r) => r.left <= EXPIRY_WINDOW_DAYS).sort((a, b) => a.left - b.left)
   return (
-    <WorkspaceSection
-      title="Client assets"
-      description="Documents and files kept for this client. Stored privately; only members of this organisation can open them."
-      action={<Link href={upload} className="inline-flex h-9 items-center gap-2 bg-brand px-4 text-sm font-semibold text-white"><Upload className="size-4" />Add asset</Link>}
-    >
-      {assets.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead><tr className="bg-muted/30 text-[0.65rem] font-semibold tracking-wide text-muted-foreground uppercase">{['Name', 'Category', 'Size', 'Updated', 'Owner', ''].map((label) => <th key={label} className="px-5 py-3">{label}</th>)}</tr></thead>
-            <tbody>{assets.map((asset) => (
-              <tr key={asset.id} className="border-t border-border">
-                <td className="px-5 py-3"><span className="inline-flex items-center gap-2"><FileText className="size-4 text-muted-foreground" />{asset.name}</span>{asset.description ? <p className="mt-1 text-xs text-muted-foreground">{asset.description}</p> : null}</td>
-                <td className="px-5 py-3 text-xs">{fileTypeLabel(asset.classification)}</td>
-                <td className="px-5 py-3 text-xs text-muted-foreground">{bytes(asset.size)}</td>
-                <td className="px-5 py-3 text-xs text-muted-foreground">{formatDate(asset.updatedAt)}</td>
-                <td className="px-5 py-3 text-xs text-muted-foreground">{asset.owner ?? '—'}</td>
-                <td className="px-5 py-3"><a href={`/api/documents/${asset.id}/download`} aria-label={`Download ${asset.name}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"><Download className="size-3.5" />Download</a></td>
-              </tr>))}</tbody>
-          </table>
-        </div>
-      ) : <p className="px-5 py-10 text-center text-sm text-muted-foreground">No assets yet. Add the first file for this client.</p>}
-    </WorkspaceSection>
+    <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:items-start">
+      <AssetsWorkspace clientId={clientId} assets={assets} collections={collections} canCreate={canCreate} canEdit={canEdit} canDelete={canDelete} />
+      <div className="space-y-5">
+        <WorkspaceSection title="Asset insights">
+          <Donut centre={String(stats.total)} segments={[
+            { label: 'Documents', value: stats.Documents, color: 'var(--brand)' }, { label: 'Images', value: stats.Images, color: 'var(--info)' },
+            { label: 'Videos', value: stats.Videos, color: 'var(--warning)' }, { label: 'Links', value: stats.Links, color: 'var(--success)' }, { label: 'Other', value: stats.Other, color: 'var(--muted-foreground)' }]} />
+        </WorkspaceSection>
+        <WorkspaceSection title="Key records">
+          <dl className="divide-y divide-border text-sm">{keyRecords.map(([label, value]) => <div key={label} className="flex justify-between gap-3 px-5 py-2.5"><dt className="text-muted-foreground">{label}</dt><dd className="text-right">{value ?? <span className="text-muted-foreground">Not recorded</span>}</dd></div>)}</dl>
+          <p className="border-t border-border px-5 py-2.5 text-xs text-muted-foreground">Taken from <Link href={clientTabHref(clientId, 'domains')} className="text-brand hover:underline">Domains</Link> and <Link href={clientTabHref(clientId, 'legal')} className="text-brand hover:underline">Legal &amp; Compliance</Link>.</p>
+        </WorkspaceSection>
+        <WorkspaceSection title="Reminders" description={`Due within ${EXPIRY_WINDOW_DAYS} days, or already past.`}>
+          {reminders.length ? <ul className="divide-y divide-border">{reminders.slice(0, 6).map((r) => <li key={r.label} className="flex justify-between gap-3 px-5 py-2.5 text-sm"><span>{r.label}</span><span className="shrink-0 text-xs text-muted-foreground">{formatDate(r.date)} · {r.left < 0 ? 'past' : `${r.left}d`}</span></li>)}</ul> : <p className="px-5 py-4 text-sm text-muted-foreground">Nothing is due soon.</p>}
+        </WorkspaceSection>
+      </div>
+    </div>
   )
 }

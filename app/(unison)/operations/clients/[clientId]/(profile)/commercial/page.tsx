@@ -30,7 +30,7 @@ export default async function Page({ params }: { params: Promise<{ clientId: str
     { name: 'name', label: 'Agreement name', required: true }, { name: 'kind', label: 'Type', type: 'select', options: KINDS },
     { name: 'contract_value', label: 'Contract value (ZAR)', type: 'number' }, { name: 'status', label: 'Status', type: 'select', options: ['Draft', 'Active', 'Expired', 'Terminated'] },
     { name: 'starts_on', label: 'Start date', type: 'date' }, { name: 'ends_on', label: 'End date', type: 'date' },
-    { name: 'document_id', label: 'Signed document (from Client Assets)', type: 'select', options: [{ value: '', label: 'No file' }, ...assets.map((a) => ({ value: a.id, label: a.name }))] },
+    { name: 'document_id', label: 'Signed document (from Client Assets)', type: 'select', options: [{ value: '', label: 'No file' }, ...assets.filter((a) => a.kind === 'file').map((a) => ({ value: a.id, label: a.name }))] },
     { name: 'notes', label: 'Notes', type: 'textarea' },
   ]
   const rows: TableRow[] = agreements.map((a) => ({
