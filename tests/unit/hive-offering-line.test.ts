@@ -63,7 +63,7 @@ test('groups follow the rate card order, price-less offerings are left out, and 
   })
   const groups = groupHiveOfferings(parsed.offerings.map(toHiveOfferingChoice))
   assert.deepEqual(groups.map((g) => g.items[0].key), ['r', 'i', 's', 'pack', 'z'])
-  assert.equal(groups.at(-1)?.label, 'Other HIVE offerings')
+  assert.equal(groups.at(-1)?.label, 'Other LOGIC ONE offerings')
   assert.match(hiveOfferingToLine(parsed.offerings[3])?.description ?? '', /Charged once at activation\./)
 })
 

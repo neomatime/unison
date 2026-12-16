@@ -23,21 +23,21 @@ function lineError(error: { message?: string; code?: string } | null): string {
 export async function addHiveOfferingLineAction(kind: string, documentId: string, _previous: ActionState, form: FormData): Promise<ActionState> {
   if (!isDocumentKind(kind) || !isUuid(documentId)) return { error: NOT_FOUND }
   const key = String(form.get('offeringKey') ?? '').trim()
-  if (!/^[a-z0-9_.:-]{1,120}$/i.test(key)) return { error: 'Choose an offering from HIVE.' }
+  if (!/^[a-z0-9_.:-]{1,120}$/i.test(key)) return { error: 'Choose an offering from LOGIC ONE.' }
   const { organization, db } = await documentContext()
   const parent = await db.from(DOCUMENTS[kind].table).select('currency').eq('id', documentId).eq('organization_id', organization.id).maybeSingle()
   if (parent.error || !parent.data) return { error: NOT_FOUND }
-  if (parent.data.currency !== 'ZAR') return { error: "HIVE prices are in rand. Set this document's currency to ZAR to add them." }
+  if (parent.data.currency !== 'ZAR') return { error: "LOGIC ONE prices are in rand. Set this document's currency to ZAR to add them." }
 
   let line
   try {
     const offering = (await fetchHiveOfferings()).offerings.find((candidate) => candidate.key === key)
-    if (!offering) return { error: 'HIVE no longer offers that. Reload the page and choose again.' }
+    if (!offering) return { error: 'LOGIC ONE no longer offers that. Reload the page and choose again.' }
     line = hiveOfferingToLine(offering)
   } catch {
-    return { error: 'HIVE offerings are unavailable right now. Try again shortly.' }
+    return { error: 'LOGIC ONE offerings are unavailable right now. Try again shortly.' }
   }
-  if (!line) return { error: 'HIVE has no approved rand price for that offering. Add it as a one-off line instead.' }
+  if (!line) return { error: 'LOGIC ONE has no approved rand price for that offering. Add it as a one-off line instead.' }
 
   const info = DOCUMENTS[kind]
   const last = await db.from(info.lines).select('position').eq(info.parentColumn, documentId).eq('organization_id', organization.id).order('position', { ascending: false }).limit(1)
@@ -46,5 +46,5 @@ export async function addHiveOfferingLineAction(kind: string, documentId: string
   const saved = await db.from(info.lines).insert({ organization_id: organization.id, [info.parentColumn]: documentId, position, ...lineColumns(kind, line) }).select('id').single()
   if (saved.error || !saved.data) return { error: lineError(saved.error) }
   revalidateDocumentPages()
-  return { success: 'Line added from HIVE.' }
+  return { success: 'Line added from LOGIC ONE.' }
 }

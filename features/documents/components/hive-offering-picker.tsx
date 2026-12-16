@@ -27,7 +27,7 @@ export function HiveOfferingPicker({ kind, documentId, result, currency }: { kin
   }
   if (result.offerings.length === 0) return null
   if (currency !== 'ZAR') {
-    return <p className="border-t border-border px-5 py-4 text-xs text-[var(--briefing-muted)]">HIVE prices are in rand. Set this document's currency to ZAR to add HIVE offerings.</p>
+    return <p className="border-t border-border px-5 py-4 text-xs text-[var(--briefing-muted)]">LOGIC ONE prices are in rand. Set this document's currency to ZAR to add LOGIC ONE offerings.</p>
   }
   return (
     <form
@@ -40,8 +40,8 @@ export function HiveOfferingPicker({ kind, documentId, result, currency }: { kin
       className="grid gap-3 border-t border-border p-5"
     >
       <label>
-        <span className="text-xs font-semibold text-[var(--briefing-muted)]">Add from HIVE offerings (prices set in HIVE Origin, excluding VAT)</span>
-        <Dropdown aria-label="Add from HIVE offerings" value={offeringKey} onChange={(event) => setOfferingKey(event.target.value)} className={`mt-1 ${field}`}>
+        <span className="text-xs font-semibold text-[var(--briefing-muted)]">Add from LOGIC ONE offerings (prices set in LOGIC ONE, excluding VAT)</span>
+        <Dropdown aria-label="Add from LOGIC ONE offerings" value={offeringKey} onChange={(event) => setOfferingKey(event.target.value)} className={`mt-1 ${field}`}>
           <option value="">Choose a retainer, project, support service or top-up…</option>
           {groups.map((group) => (
             <optgroup key={group.label} label={group.label}>
@@ -53,7 +53,7 @@ export function HiveOfferingPicker({ kind, documentId, result, currency }: { kin
             </optgroup>
           ))}
           {unpriced.length ? (
-            <optgroup label="No approved rand price in HIVE (add as a one-off line)">
+            <optgroup label="No approved rand price in LOGIC ONE (add as a one-off line)">
               {unpriced.map((item) => <option key={item.key} value={item.key} disabled>{item.name}{item.credits ? `: ${item.credits}` : ''}</option>)}
             </optgroup>
           ) : null}
@@ -63,7 +63,7 @@ export function HiveOfferingPicker({ kind, documentId, result, currency }: { kin
       {state?.error ? <p role="alert" className="text-sm text-destructive">{state.error}</p> : null}
       {state?.success ? <p role="status" className="text-sm text-success">{state.success}</p> : null}
       <div>
-        <button type="submit" disabled={pending || !chosen || chosen.price === null} className="bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Adding…' : 'Add from HIVE'}</button>
+        <button type="submit" disabled={pending || !chosen || chosen.price === null} className="bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{pending ? 'Adding…' : 'Add from LOGIC ONE'}</button>
       </div>
     </form>
   )

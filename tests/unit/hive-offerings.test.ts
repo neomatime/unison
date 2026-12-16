@@ -28,7 +28,7 @@ const feed = {
   revision: 'abc',
 }
 
-const env = { HIVE_OFFERINGS_URL: 'https://hive.test/api/integrations/unison/offerings', HIVE_OFFERINGS_API_KEY: 'k' }
+const env = { LOGIC_ONE_URL: 'https://logic-one.test/v1/offerings', LOGIC_ONE_KEY: 'k' }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 test('parses the feed and keeps unknown fields', () => {
@@ -53,7 +53,7 @@ test('sends the bearer key, never follows redirects, and returns the feed', asyn
   let seen: { url: string; init: RequestInit } | undefined
   const result = await fetchHiveOfferings({ env, fetch: async (url, init) => ((seen = { url, init }), json(feed)) })
   assert.equal(result.workspace.key, 'himark')
-  assert.equal(seen?.url, env.HIVE_OFFERINGS_URL)
+  assert.equal(seen?.url, env.LOGIC_ONE_URL)
   assert.equal((seen?.init.headers as Record<string, string>).Authorization, 'Bearer k')
   assert.equal(seen?.init.redirect, 'manual')
 })
@@ -69,5 +69,5 @@ test('maps failures to typed errors', async () => {
 })
 
 test('a missing key or url is a configuration error', async () => {
-  await assert.rejects(fetchHiveOfferings({ env: { HIVE_OFFERINGS_URL: 'x' }, fetch: async () => json(feed) }), /HIVE_OFFERINGS_API_KEY/)
+  await assert.rejects(fetchHiveOfferings({ env: { LOGIC_ONE_URL: 'x' }, fetch: async () => json(feed) }), /LOGIC_ONE_KEY/)
 })
