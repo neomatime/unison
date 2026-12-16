@@ -164,7 +164,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function formatDate(iso: string): string {
   if (!iso) return '—'
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
-  return `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}`
+  // Non-breaking spaces: a date never wraps inside a narrow table cell.
+  return `${String(d).padStart(2, '0')}\u00a0${MONTHS[m - 1]}\u00a0${y}`
 }
 
 const utc = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) }

@@ -93,7 +93,7 @@ export function AgreementWizard() {
     <>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Client Agreements', href: BASE }, { label: 'New Agreement' }]} />
+          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Agreements', href: BASE }, { label: 'New Agreement' }]} />
           <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">Create New Agreement</h1>
           <p className="mt-1 text-sm text-muted-foreground">Prototype with simulated data. Drafts last for this browser session.</p>
         </div>
@@ -179,7 +179,7 @@ function ClientStep({ draft, facts, setDraft, existing }: StepProps) {
             <label key={c.id} className={cn(choice(draft.clientId === c.id), 'border-x-0 border-t-0 py-2.5')}>
               <input type="radio" name="client" checked={draft.clientId === c.id} onChange={() => setDraft({ clientId: c.id })} className="mt-1 accent-brand" />
               <span className="grid flex-1 gap-x-3 text-sm sm:grid-cols-[2fr_2fr_2fr_auto]">
-                <span>{c.name}</span><span className="text-muted-foreground">{c.industry}</span><span className="text-muted-foreground">{c.manager}</span><Badge>{c.status}</Badge>
+                <span>{c.name}</span><span className="text-muted-foreground">{c.industry}</span><span className="text-muted-foreground">{c.manager}</span><span className="justify-self-start"><Badge>{c.status}</Badge></span>
               </span>
             </label>
           ))}

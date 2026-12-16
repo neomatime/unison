@@ -31,13 +31,13 @@ function Frame({ tab, children }: { tab: string; children: ReactNode }) {
     <>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Client Agreements' }]} />
-          <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">Client Agreements</h1>
+          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Agreements' }]} />
+          <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">Agreements</h1>
           <p className="mt-1 text-sm text-muted-foreground">Client relationships, commercial commitments, renewals and amendments. <span className="text-foreground">Prototype with simulated data.</span></p>
         </div>
         <Link href={`${BASE}/new`} className={primaryClass}><Plus className="size-4" aria-hidden="true" /> New Agreement</Link>
       </header>
-      <Tabs label="Client Agreements" items={TABS} current={tab} />
+      <Tabs label="Agreements" items={TABS} current={tab} />
       {ready ? <div className="space-y-4">{children}</div> : <Loading />}
     </>
   )

@@ -208,7 +208,7 @@ export function DataTable<T>({ rows, columns, rowKey, caption, pageSize = 8, emp
           <thead>
             <tr className="border-b border-border">
               {columns.map((column) => (
-                <th key={column.key} scope="col" aria-sort={sort?.key === column.key ? (sort.down ? 'descending' : 'ascending') : undefined} className={cn('px-3 py-2.5 text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase', column.align === 'right' && 'text-right')}>
+                <th key={column.key} scope="col" aria-sort={sort?.key === column.key ? (sort.down ? 'descending' : 'ascending') : undefined} className={cn('px-3 py-2.5 max-md:whitespace-nowrap text-[0.6875rem] font-medium tracking-wide text-muted-foreground uppercase', column.align === 'right' && 'text-right')}>
                   {column.sort ? (
                     <button type="button" onClick={() => setSort({ key: column.key, down: sort?.key === column.key && !sort.down })} className={cn('inline-flex items-center gap-1 uppercase hover:text-foreground', focus)}>
                       {column.label}
@@ -222,7 +222,7 @@ export function DataTable<T>({ rows, columns, rowKey, caption, pageSize = 8, emp
           <tbody>
             {visible.map((row) => (
               <tr key={rowKey(row)} className="border-b border-border/60 last:border-b-0 hover:bg-muted/50">
-                {columns.map((column) => <td key={column.key} className={cn('px-3 py-2 align-middle', column.align === 'right' && 'text-right tabular-nums')}>{column.cell(row)}</td>)}
+                {columns.map((column) => <td key={column.key} className={cn('px-3 py-2 align-middle max-md:whitespace-nowrap', column.align === 'right' && 'text-right tabular-nums')}>{column.cell(row)}</td>)}
               </tr>
             ))}
           </tbody>

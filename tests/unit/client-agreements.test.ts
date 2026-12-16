@@ -88,7 +88,7 @@ test('a CSV export cannot smuggle a spreadsheet formula', () => {
   assert.equal(toCsv([['=1+1', 'a"b', -5]]), '"\'=1+1","a""b","-5"')
 })
 
-test('Client Agreements sits directly below Sales in the Commercial menu', () => {
+test('Agreements sits directly below Sales in the Commercial menu', () => {
   const commercial = modules.filter((item) => item.category === 'commercial').map((item) => item.id)
   assert.deepEqual(commercial, ['leads', 'acquisition', 'quotes', 'sales', 'agreements'])
 })

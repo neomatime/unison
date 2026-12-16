@@ -32,7 +32,7 @@ test('the sidebar is exactly the CRM structure for a full tenant', () => {
       ['Overview', ['Overview']],
       ['People', ['Team']],
       ['Operations', ['Clients', 'Onboarding', 'Vendors', 'Calendar']],
-      ['Commercial', ['Leads', 'Acquisition', 'Quotes', 'Sales', 'Client Agreements']],
+      ['Commercial', ['Leads', 'Acquisition', 'Quotes', 'Sales', 'Agreements']],
       ['Finance', ['Invoices', 'Expenses', 'Forecasting']],
     ],
   )

@@ -61,7 +61,7 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
     <>
       <header className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Client Agreements', href: BASE }, { label: agreement.id }]} />
+          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Agreements', href: BASE }, { label: agreement.id }]} />
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">{agreement.id}</h1>
             <AgreementStatus agreement={agreement} />

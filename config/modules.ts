@@ -32,7 +32,7 @@ export const modules = [
   { id: 'acquisition', label: 'Acquisition', enabled: true, route: '/commercial/acquisition', category: 'commercial' },
   { id: 'quotes', label: 'Quotes', enabled: true, route: '/commercial/quotes', category: 'commercial' },
   { id: 'sales', label: 'Sales', enabled: true, route: '/commercial/sales', category: 'commercial' },
-  { id: 'agreements', label: 'Client Agreements', enabled: true, route: '/commercial/agreements', category: 'commercial' },
+  { id: 'agreements', label: 'Agreements', enabled: true, route: '/commercial/agreements', category: 'commercial' },
   { id: 'invoices', label: 'Invoices', enabled: true, route: '/finance/invoices', category: 'finance' },
   { id: 'expenses', label: 'Expenses', enabled: true, route: '/finance/expenses', category: 'finance' },
   { id: 'forecast', label: 'Forecasting', enabled: true, route: '/finance/forecast', category: 'finance' },
