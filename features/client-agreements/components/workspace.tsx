@@ -1,0 +1,95 @@
+'use client'
+
+import { ArrowLeft, ChevronDown, Pencil } from 'lucide-react'
+import Link from 'next/link'
+import { useState } from 'react'
+
+import { useConfirm } from '@/components/shared/confirm-provider'
+import { lifecycleActions, money, toCsv, type Agreement } from '../model'
+import { useAgreements } from '../store'
+import { NewAmendmentDialog } from './amendment-dialogs'
+import { AgreementStatus, BASE, Breadcrumbs, Empty, Loading, Menu, Tabs, agreementHref, buttonClass, clientOf, downloadText, engagementOf, primaryClass } from './kit'
+import { ActivityTab, CreditsTab, DeliveryTab, DocumentsTab, RenewalsTab } from './tabs-operations'
+import { OverviewTab, ScopeTab, TermsTab } from './tabs-commercial'
+
+export const WORKSPACE_TABS = [
+  { slug: '', label: 'Overview', Body: OverviewTab },
+  { slug: 'terms', label: 'Commercial Terms', Body: TermsTab },
+  { slug: 'scope', label: 'Scope of Services', Body: ScopeTab },
+  { slug: 'credits', label: 'Credits', Body: CreditsTab },
+  { slug: 'delivery', label: 'Delivery', Body: DeliveryTab },
+  { slug: 'renewals', label: 'Renewals', Body: RenewalsTab },
+  { slug: 'documents', label: 'Documents', Body: DocumentsTab },
+  { slug: 'activity', label: 'Activity', Body: ActivityTab },
+] as const
+
+export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; tab: string }) {
+  const { agreements, ready, transition, notify } = useAgreements()
+  const confirm = useConfirm()
+  const [amending, setAmending] = useState(false)
+  const agreement = agreements.find((item) => item.id === agreementId)
+  const current = WORKSPACE_TABS.find((item) => item.slug === tab) ?? WORKSPACE_TABS[0]
+
+  if (!ready) return <Loading />
+  if (!agreement) {
+    return (
+      <div className="border border-border bg-card">
+        <Empty title="Agreement not found">Demo agreements you create last only for this browser session.</Empty>
+        <p className="pb-6 text-center"><Link href={`${BASE}/register`} className={buttonClass}>Back to Agreements</Link></p>
+      </div>
+    )
+  }
+  const client = clientOf(agreement.clientId)
+  const engagement = engagementOf(agreement.engagementId)
+  const Body = current.Body
+
+  async function run(actionId: string, label: string) {
+    const ok = await confirm({ title: `${label}?`, message: 'This only changes the demonstration record. Nothing is sent, signed or invoiced.', confirmLabel: label, tone: actionId === 'terminate' ? 'danger' : 'default' })
+    if (ok) transition(agreementId, actionId)
+  }
+
+  const exportSummary = (record: Agreement) => {
+    downloadText(`${record.id}-summary-demo.csv`, toCsv([
+      ['Demonstration data'], ['Agreement', record.id], ['Client', client.name], ['Engagement', engagement.name], ['Status', record.status],
+      ['Monthly retainer', record.monthlyRetainer === null ? 'Not applicable' : money(record.monthlyRetainer)], ['Implementation fee', money(record.implementationFee)],
+      ['Start', record.startDate], ['End', record.endDate],
+    ]), 'text/csv')
+    notify('Demo summary downloaded.')
+  }
+
+  return (
+    <>
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Client Agreements', href: BASE }, { label: agreement.id }]} />
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">{agreement.id}</h1>
+            <AgreementStatus agreement={agreement} />
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{client.name} <span aria-hidden="true">|</span> {engagement.name} <span aria-hidden="true">|</span> <span className="text-foreground">Simulated data</span></p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${BASE}/register`} className={buttonClass}><ArrowLeft className="size-4" aria-hidden="true" /> Back to Agreements</Link>
+          <button type="button" className={primaryClass} onClick={() => (agreement.status === 'Active' ? setAmending(true) : notify('Only an active agreement can be amended.'))}>
+            <Pencil className="size-4" aria-hidden="true" /> Amend Agreement
+          </button>
+          <Menu
+            label="More actions"
+            triggerClass={buttonClass}
+            trigger={<>More <ChevronDown className="size-4" aria-hidden="true" /></>}
+            items={[
+              ...lifecycleActions(agreement.status).map((action) => ({ label: action.label, danger: action.id === 'terminate', onSelect: () => void run(action.id, action.label) })),
+              { label: 'Export summary', onSelect: () => exportSummary(agreement) },
+              { label: 'Email to client (needs backend)', onSelect: () => notify('Sending becomes available with backend integration. Nothing was sent.') },
+            ]}
+          />
+        </div>
+      </header>
+      <Tabs label="Agreement sections" current={agreementHref(agreement.id, current.slug)} items={WORKSPACE_TABS.map((item) => ({ label: item.label, href: agreementHref(agreement.id, item.slug) }))} />
+      <div key={current.slug} className="unison-view-fade space-y-4">
+        <Body agreement={agreement} amend={() => (agreement.status === 'Active' ? setAmending(true) : notify('Only an active agreement can be amended.'))} />
+      </div>
+      {amending ? <NewAmendmentDialog agreementId={agreement.id} onClose={() => setAmending(false)} /> : null}
+    </>
+  )
+}

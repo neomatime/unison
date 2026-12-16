@@ -437,3 +437,20 @@
     }
   }
 }
+
+/* Client Agreements: tab content fades in, bars grow from their baseline, progress wipes in. */
+@keyframes unison-bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes unison-wipe-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.unison-view-fade { animation: unison-view-enter 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.unison-step-rise { animation: unison-rise-in 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.unison-bar-grow { transform-origin: bottom; animation: unison-bar-grow 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.unison-progress-wipe { transform-origin: left; animation: unison-wipe-in 800ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .unison-view-fade, .unison-step-rise, .unison-bar-grow, .unison-progress-wipe { animation: none; }
+}
