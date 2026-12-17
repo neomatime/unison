@@ -13,8 +13,8 @@ export async function listHiveOfferings(): Promise<HiveOfferingsResult> {
     const reason = error instanceof HiveOfferingsError ? error.reason : 'unavailable'
     console.error('[hive-offerings] feed unavailable', { reason })
     const message = error instanceof Error && error.name === 'MissingEnvError'
-      ? 'HIVE offerings are not configured for this environment.'
-      : 'HIVE offerings are unavailable right now. Try again shortly.'
+      ? 'LOGIC ONE offerings are not configured for this environment.'
+      : 'LOGIC ONE offerings are unavailable right now. Try again shortly.'
     return { offerings: [], error: message }
   }
 }

@@ -33,7 +33,7 @@ export const HIVE_OFFERING_GROUPS: ReadonlyArray<readonly [kind: string, label: 
 export function groupHiveOfferings(choices: HiveOfferingChoice[]): Array<{ label: string; items: HiveOfferingChoice[] }> {
   const known = new Set(HIVE_OFFERING_GROUPS.map(([kind]) => kind))
   const groups = HIVE_OFFERING_GROUPS.map(([kind, label]) => ({ label, items: choices.filter((c) => c.kind === kind && c.price !== null) }))
-  groups.push({ label: 'Other HIVE offerings', items: choices.filter((c) => !known.has(c.kind) && c.price !== null) })
+  groups.push({ label: 'Other LOGIC ONE offerings', items: choices.filter((c) => !known.has(c.kind) && c.price !== null) })
   return groups.filter((group) => group.items.length > 0)
 }
 

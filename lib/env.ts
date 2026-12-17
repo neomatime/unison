@@ -59,8 +59,8 @@ export function readGraphEnv(source: Source) {
 // is fetched, never at import, and never expose either value as NEXT_PUBLIC.
 export function readHiveOfferingsEnv(source: Source) {
   return {
-    HIVE_OFFERINGS_URL: required(source, 'HIVE_OFFERINGS_URL'),
-    HIVE_OFFERINGS_API_KEY: required(source, 'HIVE_OFFERINGS_API_KEY'),
+    url: required(source, 'LOGIC_ONE_URL'),
+    key: required(source, 'LOGIC_ONE_KEY'),
   } as const
 }
 
