@@ -235,7 +235,7 @@ function EngagementStep({ draft, facts, setDraft }: StepProps) {
               ['Partnership', engagement.name],
               ...(engagement.monthlyRetainer === null ? [] : [['Monthly retainer', money(engagement.monthlyRetainer)] as [string, ReactNode]]),
               ...(engagement.monthlyCredits === null ? [] : [['Monthly credits', engagement.monthlyCredits] as [string, ReactNode]]),
-              ['Billing', engagement.billingCycle], ['Implementation fee', engagement.monthlyRetainer === null ? 'From the chosen projects' : engagement.implementationFee === null ? 'Not set in LOGIC ONE' : money(engagement.implementationFee)], ['Source', engagement.ruleVersion],
+              ['Billing', engagement.billingCycle], ['Implementation fee', engagement.monthlyRetainer === null ? 'From the chosen projects' : engagement.implementationFee === null ? 'Not set in LOGIC ONE' : money(engagement.implementationFee)], ['Source', 'LOGIC ONE'],
             ]} />
             <p className="px-4 py-3 text-xs text-muted-foreground">Final commercial terms are confirmed in step 4.</p>
           </>
@@ -267,7 +267,7 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
             <label key={s.id} className={cn(choice(draft.serviceIds.includes(s.id)), 'border-x-0 border-t-0 py-2.5')}>
               <input type="checkbox" checked={draft.serviceIds.includes(s.id)} onChange={() => toggle(s.id)} className="mt-1 accent-brand" />
               <span className="grid flex-1 grid-cols-[1fr_auto] gap-x-3 text-sm sm:grid-cols-[3fr_1fr_auto]">
-                <span>{s.name}</span><span className="hidden text-muted-foreground sm:block">{s.category}</span><span className="tabular-nums">{s.price == null ? 'No approved price' : money(s.price)}</span>
+                <span>{s.name}</span><span className="hidden text-muted-foreground sm:block">{s.category}</span><span className="tabular-nums">{s.credits} credits</span>
               </span>
             </label>
           ))}
@@ -281,7 +281,7 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
       <Panel title="Selected scope" flush>
         <ClientCard facts={facts} />
         {facts.services.length ? (
-          <Rows items={facts.services.map((s) => [s.name, s.price == null ? 'No approved price' : money(s.price)])} total={['Implementation credits', facts.credits]} />
+          <Rows items={facts.services.map((s) => [s.name, s.credits])} total={['Implementation credits', facts.credits]} />
         ) : <Empty title="No services selected" />}
         <Rows items={[['Services selected', facts.services.length], ['Monthly credit allocation', facts.engagement?.monthlyCredits ?? 'Not applicable']]} />
         <p className="px-4 py-3 text-xs text-muted-foreground">Implementation pricing is confirmed in Commercial Terms.</p>
@@ -290,7 +290,7 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
         <Dialog title="Catalogue" onClose={() => setViewing(false)}>
           <ul className="space-y-3">
             {(facts.services.length ? facts.services : catalogue).map((s) => (
-              <li key={s.id}><p className="font-medium">{s.name}</p><p className="text-muted-foreground">{s.description}</p><p className="text-xs text-muted-foreground">{s.category} · {s.credits} implementation credits · {s.price == null ? 'no approved price' : money(s.price)}</p></li>
+              <li key={s.id}><p className="font-medium">{s.name}</p><p className="text-muted-foreground">{s.description}</p><p className="text-xs text-muted-foreground">{s.category} · {s.credits} implementation credits</p></li>
             ))}
           </ul>
         </Dialog>
