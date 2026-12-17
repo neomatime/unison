@@ -27,3 +27,11 @@ test('the status action no longer ends an agreement', () => {
   assert.match(actions, /actionId === 'terminate'\) return \{ error:/)
   assert.ok(lifecycleActions('Active').some((action) => action.id === 'terminate'), 'the menu still offers it, and opens the request dialog')
 })
+
+test('the agreement feed shows only reference, status and dates, and only to a valid key', () => {
+  const feed = readFileSync('supabase/migrations/20261217120000_agreements_feed.sql', 'utf8')
+  assert.match(feed, /key_hash = encode\(extensions\.digest\(coalesce\(p_key, ''\), 'sha256'\), 'hex'\)/)
+  assert.match(feed, /revoked_at is null/)
+  assert.doesNotMatch(feed, /monthly_retainer|implementation_fee|services|credit_rate|client_id/)
+  assert.match(readFileSync('proxy.ts', 'utf8'), /'\/api\/v1\/agreements'/)
+})
