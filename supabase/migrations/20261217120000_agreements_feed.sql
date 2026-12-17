@@ -1,4 +1,4 @@
--- Read-only agreement status feed for HIVE, so HIVE can end its own agreement when UNISON's is terminated.
+-- Read-only agreement status feed for HIVE, so HIVE can end its own agreement when UNISON's is terminated, and see whether its mandatory documents are approved.
 -- Same key as the client feed (client_api_keys): one key per organisation, stored as a hash, revocable. Nothing commercial is
 -- exposed: no prices, services or contacts, only the reference, the status and the dates.
 
@@ -51,6 +51,11 @@ begin
       'startDate', s.start_date,
       'endDate', s.end_date,
       'terminatedOn', s.terminated_on,
+      -- Mandatory documents the agreement needs, and how many of them are approved. HIVE onboards a client only when they match.
+      'documents', jsonb_build_object(
+        'mandatory', (select count(*)::integer from public.agreement_documents d where d.agreement_id = s.id and d.organization_id = s.organization_id and d.archived_at is null and d.mandatory),
+        'approved', (select count(*)::integer from public.agreement_documents d where d.agreement_id = s.id and d.organization_id = s.organization_id and d.archived_at is null and d.mandatory and d.status = 'Approved')
+      ),
       'updatedAt', s.updated_at
     ) order by s.id), '[]'::jsonb),
     (select count(*)::integer from page),

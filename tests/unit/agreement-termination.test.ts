@@ -35,3 +35,21 @@ test('the agreement feed shows only reference, status and dates, and only to a v
   assert.doesNotMatch(feed, /monthly_retainer|implementation_fee|services|credit_rate|client_id/)
   assert.match(readFileSync('proxy.ts', 'utf8'), /'\/api\/v1\/agreements'/)
 })
+
+test('the document register: approval needs the Approve right in the database, and rows are never deleted', () => {
+  const docs = readFileSync('supabase/migrations/20261217115000_agreement_documents.sql', 'utf8')
+  assert.match(docs, /not public\.has_right\(new\.organization_id, 'agreements', 'approve'\)/)
+  assert.match(docs, /new\.status := 'Required'/)
+  assert.doesNotMatch(docs, /grant[^;]*\bdelete\b/)
+  const feed = readFileSync('supabase/migrations/20261217120000_agreements_feed.sql', 'utf8')
+  assert.match(feed, /'mandatory'/)
+  assert.match(feed, /d\.status = 'Approved'/)
+})
+
+test('the server file exports only async functions, as a use-server file must', () => {
+  for (const file of ['documents', 'termination']) {
+    const source = readFileSync(`features/client-agreements/server/${file}.ts`, 'utf8')
+    const values = [...source.matchAll(/^export (const|let|var|class|function(?!\*)|async function\*)\b/gm)]
+    assert.deepEqual(values.map((m) => m[1]), [], `${file}.ts exports a non-async value`)
+  }
+})
