@@ -12,6 +12,7 @@ import {
   type Activity, type Agreement, type AgreementDocument, type AgreementStatus, type Amendment, type CatalogueService, type Client, type Draft, type Engagement, type Pricing, type Renewal,
 } from './model'
 import { createAgreementAction, transitionAgreementAction } from './server/actions'
+import { approveAndSendAction, recordSignedAction } from './server/clauses'
 
 export type State = {
   renewals: Renewal[]
@@ -53,6 +54,8 @@ type Api = State & {
   resetDraft: () => void
   submitDraft: () => Promise<string | null>
   transition: (agreementId: string, actionId: string) => Promise<void>
+  /** The two shortcuts: approve and send for signature, and record signed (which also activates). */
+  shortcut: (agreementId: string, kind: 'send' | 'signed') => Promise<void>
   startRenewal: (agreementId: string) => void
   createAmendment: (input: Pick<Amendment, 'agreementId' | 'type' | 'summary' | 'effectiveDate'>) => void
   advanceAmendment: (amendmentId: string) => void
@@ -138,6 +141,18 @@ export function AgreementsProvider({ children, agreements: saved, clients, prici
     router.refresh()
   }, [notify, router])
 
+  const shortcut = useCallback(async (agreementId: string, kind: 'send' | 'signed') => {
+    const result = kind === 'send' ? await approveAndSendAction(agreementId) : await recordSignedAction(agreementId)
+    if (result.error !== undefined) {
+      notify(result.error)
+      router.refresh()
+      return
+    }
+    setMoved((current) => ({ ...current, [agreementId]: result.status }))
+    notify(kind === 'send' ? 'Approved and marked as sent for signature. The agreement document is on the Documents tab. Nothing was emailed.' : 'Marked as signed and activated.')
+    router.refresh()
+  }, [notify, router])
+
   const startRenewal = useCallback((agreementId: string) => {
     setState((current) => {
       const agreement = latest.current.agreements.find((item) => item.id === agreementId)
@@ -195,8 +210,8 @@ export function AgreementsProvider({ children, agreements: saved, clients, prici
   }, [])
 
   const value = useMemo<Api>(
-    () => ({ ...state, agreements, clients, clientOf, pricing, pricingError, engagementOf, serviceOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity }),
-    [state, agreements, clients, clientOf, pricing, pricingError, engagementOf, serviceOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity],
+    () => ({ ...state, agreements, clients, clientOf, pricing, pricingError, engagementOf, serviceOf, ready, notify, setDraft, resetDraft, submitDraft, transition, shortcut, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity }),
+    [state, agreements, clients, clientOf, pricing, pricingError, engagementOf, serviceOf, ready, notify, setDraft, resetDraft, submitDraft, transition, shortcut, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity],
   )
 
   return (

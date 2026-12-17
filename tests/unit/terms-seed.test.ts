@@ -109,7 +109,7 @@ test('every project category has its own terms and none of them adds a monthly m
 const read = (...parts: string[]) => readFileSync(join(process.cwd(), ...parts), 'utf8').replace(/\r\n/g, '\n')
 
 test('the placeholder list in the database function equals the one in TypeScript', () => {
-  const sql = read('supabase', 'migrations', '20261012160000_commercial_terms.sql')
+  const sql = read('supabase', 'migrations', '20261217140000_agreement_clauses.sql')
   const line = sql.split('\n').find((entry) => entry.includes('regexp_replace(') && entry.includes('\\{\\{('))
   assert.ok(line, 'terms_text_valid strips the known placeholders with a regexp_replace')
   const group = /\\\{\\\{\(([^)]*)\)\\\}\\\}/.exec(line)

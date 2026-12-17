@@ -2,7 +2,8 @@
 // private.terms_text_valid in supabase/migrations/20261012160000_commercial_terms.sql holds the same list;
 // tests/unit/terms-seed.test.ts keeps the two equal.
 
-export const TERMS_PLACEHOLDERS = ['monthly_fee', 'monthly_credits', 'initiative_limit', 'valid_days', 'payment_days'] as const
+// The first five are for quotes and invoices; the rest are filled only on an agreement.
+export const TERMS_PLACEHOLDERS = ['monthly_fee', 'monthly_credits', 'initiative_limit', 'valid_days', 'payment_days', 'client_name', 'agreement_reference', 'plan_name', 'start_date', 'end_date', 'term_months', 'notice_days'] as const
 export type TermsPlaceholder = (typeof TERMS_PLACEHOLDERS)[number]
 export type PlaceholderValues = Partial<Record<TermsPlaceholder, string | null>>
 

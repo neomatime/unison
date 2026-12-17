@@ -11,7 +11,7 @@ import { getTermsTemplate } from '../queries/get-terms-template'
 import { DraftEditor } from './draft-editor'
 import { TermsPreview } from './terms-preview'
 
-const APPLIES: Record<string, string> = { quote: 'quotes', invoice: 'invoices', both: 'quotes and invoices' }
+const APPLIES: Record<string, string> = { quote: 'quotes', invoice: 'invoices', both: 'quotes and invoices', agreement: 'agreements' }
 const KIND: Record<string, string> = { company: 'Company-wide terms', retainer: 'Retainer tier', project: 'Project category', support: 'Support service' }
 const STATUS: Record<string, string> = { draft: 'Draft', approved: 'Approved', archived: 'Archived' }
 
