@@ -266,8 +266,8 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
           {rows.map((s) => (
             <label key={s.id} className={cn(choice(draft.serviceIds.includes(s.id)), 'border-x-0 border-t-0 py-2.5')}>
               <input type="checkbox" checked={draft.serviceIds.includes(s.id)} onChange={() => toggle(s.id)} className="mt-1 accent-brand" />
-              <span className="grid flex-1 grid-cols-[1fr_auto] gap-x-3 text-sm sm:grid-cols-[3fr_1fr_auto]">
-                <span>{s.name}</span><span className="hidden text-muted-foreground sm:block">{s.category}</span><span className="tabular-nums">{s.credits} credits</span>
+              <span className="grid flex-1 grid-cols-[1fr_6rem] gap-x-3 text-sm sm:grid-cols-[minmax(0,3fr)_minmax(0,1fr)_6rem]">
+                <span>{s.name}</span><span className="hidden text-muted-foreground sm:block">{s.category}</span><span className="text-right tabular-nums">{s.credits} credits</span>
               </span>
             </label>
           ))}
