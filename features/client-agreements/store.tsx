@@ -1,17 +1,20 @@
 'use client'
 
-// One in-browser store for every Client Agreements screen, so a change on one screen shows on all of them. It lasts for
-// the browser tab's session (sessionStorage). Nothing is sent anywhere.
+// One in-browser store for every Agreements screen, so a change on one screen shows on all of them.
+// Agreements and clients are real: they arrive from the server (the layout reads the database) and are saved by server actions.
+// Renewals, amendments, documents and activity are still simulated and last only for this browser tab's session (sessionStorage).
+// The draft of a new agreement lives in the same place so it survives moving between steps.
+import { useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import * as seed from './data'
+import { catalogue as serviceCatalogue, engagements } from './data'
 import {
-  DEMO_TODAY, buildAgreement, emptyDraft, lifecycleActions, nextAmendmentStatus, nextReference,
-  type Activity, type Agreement, type AgreementDocument, type Amendment, type Draft, type Renewal,
+  buildAgreement, currentDate, emptyDraft, nextAmendmentStatus, nextReference,
+  type Activity, type Agreement, type AgreementDocument, type AgreementStatus, type Amendment, type Client, type Draft, type Renewal,
 } from './model'
+import { createAgreementAction, transitionAgreementAction } from './server/actions'
 
 export type State = {
-  agreements: Agreement[]
   renewals: Renewal[]
   amendments: Amendment[]
   documents: AgreementDocument[]
@@ -19,16 +22,10 @@ export type State = {
   draft: Draft
 }
 
-const initialState = (): State => ({
-  agreements: seed.agreements,
-  renewals: seed.renewals,
-  amendments: seed.amendments,
-  documents: seed.documents,
-  activity: seed.activity,
-  draft: emptyDraft(),
-})
+const initialState = (): State => ({ renewals: [], amendments: [], documents: [], activity: [], draft: emptyDraft() })
 
-const STORAGE_KEY = 'unison:client-agreements:demo:v1'
+const STORAGE_KEY = 'unison:agreements:session:v2'
+const UNKNOWN_CLIENT: Client = { id: '', reference: '—', name: 'Client unavailable', industry: '—', manager: '—', status: 'Archived' }
 const USER = 'You (demo session)'
 
 let sequence = 0
@@ -36,17 +33,20 @@ const uid = (prefix: string) => `${prefix}-${Date.now()}-${++sequence}`
 
 function log(state: State, agreementId: string, event: string, category: Activity['category'], details: string): Activity[] {
   const time = new Date().toTimeString().slice(0, 5)
-  return [{ id: uid('a'), agreementId, at: `${DEMO_TODAY}T${time}`, event, category, user: USER, details }, ...state.activity]
+  return [{ id: uid('a'), agreementId, at: `${currentDate()}T${time}`, event, category, user: USER, details }, ...state.activity]
 }
 
 type Api = State & {
+  agreements: Agreement[]
+  clients: Client[]
+  clientOf: (id: string) => Client
   /** False until the session's saved copy has been read, so a saved record is never reported as missing. */
   ready: boolean
   notify: (message: string) => void
   setDraft: (patch: Partial<Draft>) => void
   resetDraft: () => void
-  submitDraft: () => string | null
-  transition: (agreementId: string, actionId: string) => void
+  submitDraft: () => Promise<string | null>
+  transition: (agreementId: string, actionId: string) => Promise<void>
   startRenewal: (agreementId: string) => void
   createAmendment: (input: Pick<Amendment, 'agreementId' | 'type' | 'summary' | 'effectiveDate'>) => void
   advanceAmendment: (amendmentId: string) => void
@@ -62,18 +62,28 @@ export function useAgreements(): Api {
   return value
 }
 
-export function AgreementsProvider({ children }: { children: ReactNode }) {
+export function AgreementsProvider({ children, agreements: saved, clients }: { children: ReactNode; agreements: Agreement[]; clients: Client[] }) {
+  const router = useRouter()
   const [state, setState] = useState<State>(initialState)
+  // What the server has confirmed since the page data was read, so a new or moved agreement shows before the refresh lands.
+  const [added, setAdded] = useState<Agreement[]>([])
+  const [moved, setMoved] = useState<Record<string, AgreementStatus>>({})
+  useEffect(() => { setAdded([]); setMoved({}) }, [saved])
+  const agreements = useMemo(() => {
+    const known = new Set(saved.map((item) => item.id))
+    return [...added.filter((item) => !known.has(item.id)), ...saved].map((item) => (moved[item.id] ? { ...item, status: moved[item.id] } : item))
+  }, [saved, added, moved])
+  const clientOf = useCallback((id: string) => clients.find((client) => client.id === id) ?? UNKNOWN_CLIENT, [clients])
   const [ready, setReady] = useState(false)
   const [toast, setToast] = useState('')
   const timer = useRef<number | undefined>(undefined)
-  const latest = useRef(state)
-  latest.current = state
+  const latest = useRef({ ...state, agreements })
+  latest.current = { ...state, agreements }
 
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(STORAGE_KEY)
-      if (saved) setState({ ...initialState(), ...(JSON.parse(saved) as Partial<State>) })
+      const savedState = window.sessionStorage.getItem(STORAGE_KEY)
+      if (savedState) setState({ ...initialState(), ...(JSON.parse(savedState) as Partial<State>) })
     } catch { /* a blocked store only means the demo starts fresh */ }
     setReady(true)
   }, [])
@@ -92,52 +102,43 @@ export function AgreementsProvider({ children }: { children: ReactNode }) {
   const setDraft = useCallback((patch: Partial<Draft>) => setState((current) => ({ ...current, draft: { ...current.draft, ...patch } })), [])
   const resetDraft = useCallback(() => setState((current) => ({ ...current, draft: emptyDraft() })), [])
 
-  const submitDraft = useCallback(() => {
-    const current = latest.current
-    const { draft } = current
-    const client = seed.clients.find((item) => item.id === draft.clientId)
-    const engagement = seed.engagements.find((item) => item.id === draft.engagementId)
-    if (!client || !engagement) return null
-    const id = nextReference('HIM-AGR', current.agreements.map((item) => item.id))
-    const created = buildAgreement(draft, engagement, seed.catalogue, client, id)
-    const next: State = {
-      ...current,
-      agreements: [created, ...current.agreements],
-      documents: [{ id: uid('d'), agreementId: id, name: `${draft.template}.pdf`, type: 'Agreement', version: 'v0.1', uploaded: DEMO_TODAY, status: 'Draft' }, ...current.documents],
-      activity: log(current, id, 'Submitted for approval', 'Lifecycle', 'Draft → Pending Internal Approval (simulated)'),
-      // Clearing the draft here is what stops a second submit creating a second agreement.
-      draft: emptyDraft(),
+  const submitDraft = useCallback(async () => {
+    const { draft } = latest.current
+    const result = await createAgreementAction(draft)
+    if (result.error !== undefined) {
+      notify(result.error)
+      return null
     }
-    latest.current = next
-    setState(next)
-    notify(`${id} created as Pending Internal Approval (simulated).`)
-    return id
-  }, [notify])
+    const client = clients.find((item) => item.id === draft.clientId)
+    const engagement = engagements.find((item) => item.id === draft.engagementId)
+    if (client && engagement) {
+      const built = buildAgreement(draft, engagement, serviceCatalogue, client, result.reference)
+      setAdded((current) => [built, ...current])
+    }
+    // Clearing the draft here, only once the server has saved it, is what stops a second submit creating a second agreement.
+    setState((current) => ({ ...current, draft: emptyDraft() }))
+    notify(`${result.reference} saved as Pending Internal Approval. Nothing was sent or signed.`)
+    router.refresh()
+    return result.reference
+  }, [notify, clients, router])
 
-  const transition = useCallback((agreementId: string, actionId: string) => {
-    setState((current) => {
-      const agreement = current.agreements.find((item) => item.id === agreementId)
-      const action = agreement && lifecycleActions(agreement.status).find((item) => item.id === actionId)
-      if (!agreement || !action) return current
-      const signed = action.to === 'Signed'
-      return {
-        ...current,
-        agreements: current.agreements.map((item) => (item.id === agreementId ? { ...item, status: action.to, signedOn: signed ? DEMO_TODAY : item.signedOn } : item)),
-        activity: log(current, agreementId, action.label, 'Lifecycle', `${agreement.status} → ${action.to} (simulated)`),
-      }
-    })
-    notify('Status updated in this demo session. Nothing was sent or signed.')
-  }, [notify])
+  const transition = useCallback(async (agreementId: string, actionId: string) => {
+    const result = await transitionAgreementAction(agreementId, actionId)
+    if (result.error !== undefined) return notify(result.error)
+    setMoved((current) => ({ ...current, [agreementId]: result.status }))
+    notify(`Status changed to ${result.status}. Nothing was sent, signed or invoiced.`)
+    router.refresh()
+  }, [notify, router])
 
   const startRenewal = useCallback((agreementId: string) => {
     setState((current) => {
-      const agreement = current.agreements.find((item) => item.id === agreementId)
+      const agreement = latest.current.agreements.find((item) => item.id === agreementId)
       if (!agreement || current.renewals.some((item) => item.agreementId === agreementId)) return current
       const due = agreement.endDate
       const renewal: Renewal = {
         agreementId, stage: 'Assess & prepare', owner: agreement.manager, nextAction: 'Assess the relationship',
         milestones: [
-          { name: 'Internal assessment', date: DEMO_TODAY, owner: agreement.manager, status: 'In progress' },
+          { name: 'Internal assessment', date: currentDate(), owner: agreement.manager, status: 'In progress' },
           { name: 'Client discussion', date: due, owner: agreement.manager, status: 'Planned' },
           { name: 'Approval & signature', date: due, owner: 'Commercial', status: 'Planned' },
         ],
@@ -150,8 +151,8 @@ export function AgreementsProvider({ children }: { children: ReactNode }) {
   const createAmendment = useCallback<Api['createAmendment']>((input) => {
     setState((current) => {
       const id = nextReference('HIM-AMN', current.amendments.map((item) => item.id))
-      const owner = current.agreements.find((item) => item.id === input.agreementId)?.manager ?? USER
-      const created: Amendment = { ...input, id, owner, requestedOn: DEMO_TODAY, status: 'In discussion', signature: 'Not sent', history: [{ date: DEMO_TODAY, note: 'Amendment requested' }] }
+      const owner = latest.current.agreements.find((item) => item.id === input.agreementId)?.manager ?? USER
+      const created: Amendment = { ...input, id, owner, requestedOn: currentDate(), status: 'In discussion', signature: 'Not sent', history: [{ date: currentDate(), note: 'Amendment requested' }] }
       return { ...current, amendments: [created, ...current.amendments], activity: log(current, input.agreementId, 'Amendment requested', 'Amendments', `${id}: ${input.summary}`) }
     })
     notify('Amendment created in this demo session.')
@@ -165,7 +166,7 @@ export function AgreementsProvider({ children }: { children: ReactNode }) {
       const signature: Amendment['signature'] = to === 'Active' ? 'Signed' : to === 'Approved' ? 'Awaiting signature' : amendment.signature
       return {
         ...current,
-        amendments: current.amendments.map((item) => (item.id === amendmentId ? { ...item, status: to, signature, history: [...item.history, { date: DEMO_TODAY, note: `Moved to ${to} (simulated)` }] } : item)),
+        amendments: current.amendments.map((item) => (item.id === amendmentId ? { ...item, status: to, signature, history: [...item.history, { date: currentDate(), note: `Moved to ${to} (simulated)` }] } : item)),
         activity: log(current, amendment.agreementId, `Amendment ${to.toLowerCase()}`, 'Amendments', `${amendmentId}: ${amendment.status} → ${to}`),
       }
     })
@@ -175,7 +176,7 @@ export function AgreementsProvider({ children }: { children: ReactNode }) {
   const addDocument = useCallback<Api['addDocument']>((agreementId, name, type) => {
     setState((current) => ({
       ...current,
-      documents: [...current.documents, { id: uid('d'), agreementId, name, type, version: 'v0.1', uploaded: DEMO_TODAY, status: 'Draft' }],
+      documents: [...current.documents, { id: uid('d'), agreementId, name, type, version: 'v0.1', uploaded: currentDate(), status: 'Draft' }],
       activity: log(current, agreementId, `${name} added`, 'Documents', 'Name recorded only; the file was not uploaded or stored'),
     }))
     notify('Document listed for this demo session. The file was not uploaded.')
@@ -186,8 +187,8 @@ export function AgreementsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<Api>(
-    () => ({ ...state, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity }),
-    [state, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity],
+    () => ({ ...state, agreements, clients, clientOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity }),
+    [state, agreements, clients, clientOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity],
   )
 
   return (

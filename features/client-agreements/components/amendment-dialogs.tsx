@@ -4,13 +4,13 @@ import { useState } from 'react'
 
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dropdown } from '@/components/ui/select'
-import { AMENDMENT_TYPES, DEMO_TODAY, formatDate, nextAmendmentStatus, type Amendment } from '../model'
+import { AMENDMENT_TYPES, currentDate, formatDate, nextAmendmentStatus, type Amendment } from '../model'
 import { useAgreements } from '../store'
-import { Badge, Dialog, Rows, buttonClass, clientOf, inputClass, primaryClass } from './kit'
+import { Badge, Dialog, Rows, buttonClass, inputClass, primaryClass } from './kit'
 
 /** Proposes a change to an agreement. Executed terms are never edited directly. */
 export function NewAmendmentDialog({ agreementId, onClose }: { agreementId?: string; onClose: () => void }) {
-  const { agreements, createAmendment } = useAgreements()
+  const { agreements, clientOf, createAmendment } = useAgreements()
   const amendable = agreements.filter((agreement) => agreement.status === 'Active')
   const [target, setTarget] = useState(agreementId ?? '')
   const [type, setType] = useState<Amendment['type']>('Scope Change')
@@ -20,7 +20,7 @@ export function NewAmendmentDialog({ agreementId, onClose }: { agreementId?: str
   const errors = [
     !target && 'Select an agreement.',
     summary.trim().length < 5 && 'Describe the change (at least 5 characters).',
-    !effectiveDate ? 'Enter an effective date.' : effectiveDate < DEMO_TODAY && 'The effective date cannot be in the past.',
+    !effectiveDate ? 'Enter an effective date.' : effectiveDate < currentDate() && 'The effective date cannot be in the past.',
   ].filter(Boolean)
 
   function save() {
@@ -52,7 +52,7 @@ export function NewAmendmentDialog({ agreementId, onClose }: { agreementId?: str
         </label>
         <div>
           <p className="mb-1">Effective date</p>
-          <DatePicker aria-label="Effective date" value={effectiveDate} min={DEMO_TODAY} onChange={(event) => setEffectiveDate(event.target.value)} />
+          <DatePicker aria-label="Effective date" value={effectiveDate} min={currentDate()} onChange={(event) => setEffectiveDate(event.target.value)} />
         </div>
         {tried && errors.length ? <ul role="alert" className="text-destructive">{errors.map((error) => <li key={String(error)}>{error}</li>)}</ul> : null}
         <p className="text-xs text-muted-foreground">Simulated: the signed agreement is not changed.</p>

@@ -8,11 +8,11 @@ import { Dropdown } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { creditHistory, creditTransactions, deliveryMilestones, workstreams } from '../data'
 import {
-  ACTIVITY_CATEGORIES, DEMO_TODAY, DOCUMENT_TYPES, daysBetween, formatDate, isExecuted, money,
+  ACTIVITY_CATEGORIES, DEMO_TODAY, DOCUMENT_TYPES, currentDate, daysBetween, formatDate, isExecuted, money,
   type Activity, type Agreement, type AgreementDocument,
 } from '../model'
 import { useAgreements } from '../store'
-import { Badge, DataTable, Dialog, Empty, ExportButton, Filter, Panel, Progress, Rows, SearchBox, Stats, buttonClass, clientOf, downloadText, engagementOf, linkClass, primaryClass } from './kit'
+import { Badge, DataTable, Dialog, Empty, ExportButton, Filter, Panel, Progress, Rows, SearchBox, Stats, buttonClass, downloadText, engagementOf, linkClass, primaryClass } from './kit'
 import type { TabProps } from './tabs-commercial'
 
 // ---- derived figures, shared with the Overview tab ----
@@ -139,7 +139,7 @@ export function DeliveryTab({ agreement }: TabProps) {
 export function RenewalsTab({ agreement }: TabProps) {
   const { renewals, documents, activity, startRenewal, addDocument, notify } = useAgreements()
   const renewal = renewals.find((r) => r.agreementId === agreement.id)
-  const left = daysBetween(DEMO_TODAY, agreement.endDate)
+  const left = daysBetween(currentDate(), agreement.endDate)
   const recent = activity.filter((a) => a.agreementId === agreement.id && a.category === 'Renewals').slice(0, 4)
   const proposal = documents.find((d) => d.agreementId === agreement.id && d.type === 'Renewal')
 
@@ -195,14 +195,14 @@ export function RenewalsTab({ agreement }: TabProps) {
 
 // ---- Documents ----
 
-const fixture = (agreement: Agreement, doc: AgreementDocument) => [
+const fixture = (agreement: Agreement, doc: AgreementDocument, clientName: string) => [
   'DEMONSTRATION DOCUMENT — NOT A CONTRACT',
-  '', doc.name, `Agreement: ${agreement.id}`, `Client: ${clientOf(agreement.clientId).name}`, `Version: ${doc.version}`, `Status: ${doc.status}`,
+  '', doc.name, `Agreement: ${agreement.id}`, `Client: ${clientName}`, `Version: ${doc.version}`, `Status: ${doc.status}`,
   '', 'This placeholder stands in for the stored file until document storage is connected. It has no legal effect and carries no signature.',
 ].join('\n')
 
 export function DocumentsTab({ agreement }: TabProps) {
-  const { documents, activity, addDocument, recordActivity, notify } = useAgreements()
+  const { documents, activity, clientOf, addDocument, recordActivity, notify } = useAgreements()
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
   const [preview, setPreview] = useState<AgreementDocument | null>(null)
@@ -215,7 +215,7 @@ export function DocumentsTab({ agreement }: TabProps) {
   const recent = activity.filter((a) => a.agreementId === agreement.id && a.category === 'Documents').slice(0, 4)
 
   function download(doc: AgreementDocument) {
-    downloadText(`${doc.name}.demo.txt`, fixture(agreement, doc))
+    downloadText(`${doc.name}.demo.txt`, fixture(agreement, doc, clientOf(agreement.clientId).name))
     recordActivity(agreement.id, `${doc.name} downloaded`, 'Documents', 'Demonstration placeholder')
     notify('Downloaded a demonstration placeholder, not the real document.')
   }
@@ -268,7 +268,7 @@ export function DocumentsTab({ agreement }: TabProps) {
       </div>
       {preview ? (
         <Dialog title={preview.name} onClose={() => setPreview(null)} footer={<button type="button" className={buttonClass} onClick={() => download(preview)}>Download placeholder</button>}>
-          <pre className="whitespace-pre-wrap font-sans">{fixture(agreement, preview)}</pre>
+          <pre className="whitespace-pre-wrap font-sans">{fixture(agreement, preview, clientOf(agreement.clientId).name)}</pre>
         </Dialog>
       ) : null}
       {uploading ? (

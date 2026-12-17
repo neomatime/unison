@@ -6,7 +6,7 @@ export const PHASE_SIX_MODULES = { ...REGISTER_MODULES, forecast: 'forecasting' 
 /** Navigation item id → the rights area it belongs to. Items not listed are not governed by area rights. */
 export const NAV_MODULES: Record<string, string> = {
   overview: 'overview', team: 'team', clients: 'clients', onboarding: 'onboarding', vendors: 'vendors', calendar: 'calendar',
-  leads: 'leads', acquisition: 'acquisition', quotes: 'quotes', sales: 'sales', invoices: 'invoices', expenses: 'expenses', forecast: 'forecasting',
+  leads: 'leads', acquisition: 'acquisition', quotes: 'quotes', sales: 'sales', agreements: 'agreements', invoices: 'invoices', expenses: 'expenses', forecast: 'forecasting',
 }
 
 /** Portable export collection → the rights area whose Export right governs it. */

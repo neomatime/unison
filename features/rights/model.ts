@@ -25,6 +25,7 @@ export const RIGHT_MODULES: readonly RightModule[] = [
   { id: 'acquisition', label: 'Acquisition', actions: ['view', 'create', 'edit', 'export'], scoped: false },
   { id: 'quotes', label: 'Quotes', actions: money, scoped: true },
   { id: 'sales', label: 'Sales', actions: crudExport, scoped: true },
+  { id: 'agreements', label: 'Agreements', actions: money, scoped: false },
   { id: 'invoices', label: 'Invoices', actions: money, scoped: true },
   { id: 'expenses', label: 'Expenses', actions: money, scoped: true },
   { id: 'forecasting', label: 'Forecasting', actions: ['view', 'create', 'edit', 'export'], scoped: false },

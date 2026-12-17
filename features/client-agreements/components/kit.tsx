@@ -10,12 +10,11 @@ import { createPortal } from 'react-dom'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { Dropdown } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { engagements, clients } from '../data'
+import { engagements } from '../data'
 import { toCsv, type Agreement } from '../model'
 
 export const BASE = '/commercial/agreements'
 
-export const clientOf = (id: string) => clients.find((client) => client.id === id)!
 export const engagementOf = (id: string) => engagements.find((engagement) => engagement.id === id)!
 export const agreementHref = (id: string, tab = '') => `${BASE}/${id}${tab ? `/${tab}` : ''}`
 
@@ -327,7 +326,7 @@ export function downloadText(filename: string, text: string, type = 'text/plain'
 
 export function ExportButton({ filename, rows, onDone, label = 'Export' }: { filename: string; rows: () => (string | number)[][]; onDone: (message: string) => void; label?: string }) {
   return (
-    <button type="button" className={buttonClass} onClick={() => { downloadText(filename, toCsv(rows()), 'text/csv'); onDone('Demo data exported as CSV.') }}>
+    <button type="button" className={buttonClass} onClick={() => { downloadText(filename, toCsv(rows()), 'text/csv'); onDone('Exported as CSV.') }}>
       <Download className="size-4" aria-hidden="true" /> {label}
     </button>
   )

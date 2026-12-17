@@ -6,9 +6,9 @@ import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import { catalogue } from '../data'
-import { DEMO_TODAY, VAT_RATE, addDays, commercials, daysBetween, formatDate, isExecuted, money, type Agreement } from '../model'
+import { VAT_RATE, addDays, commercials, currentDate, daysBetween, formatDate, isExecuted, money, type Agreement } from '../model'
 import { useAgreements } from '../store'
-import { Badge, DataTable, Empty, Panel, Progress, Rows, Stats, agreementHref, buttonClass, clientOf, engagementOf, linkClass } from './kit'
+import { Badge, DataTable, Empty, Panel, Progress, Rows, Stats, agreementHref, buttonClass, engagementOf, linkClass } from './kit'
 import { creditPosition, deliveryProgress } from './tabs-operations'
 
 export type TabProps = { agreement: Agreement; amend: () => void }
@@ -20,7 +20,7 @@ const more = (agreement: Agreement, tab: string, label: string) => <Link href={a
 // ---- Overview ----
 
 export function OverviewTab({ agreement, amend }: TabProps) {
-  const { activity, documents, renewals, notify } = useAgreements()
+  const { activity, documents, renewals, clientOf, notify } = useAgreements()
   const client = clientOf(agreement.clientId)
   const totals = commercials(agreement)
   const credits = creditPosition(agreement)
@@ -81,7 +81,7 @@ export function OverviewTab({ agreement, amend }: TabProps) {
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Renewal information" action={more(agreement, 'renewals', 'Open renewal')} flush>
-          <Rows items={[['Renewal review date', formatDate(reviewDate)], ['Days until review', Math.max(0, daysBetween(DEMO_TODAY, reviewDate))], ['Notice period', `${agreement.noticeDays} days`], ['Renewal stage', renewal?.stage ?? 'Not started'], ['Renewal owner', renewal?.owner ?? agreement.manager]]} />
+          <Rows items={[['Renewal review date', formatDate(reviewDate)], ['Days until review', Math.max(0, daysBetween(currentDate(), reviewDate))], ['Notice period', `${agreement.noticeDays} days`], ['Renewal stage', renewal?.stage ?? 'Not started'], ['Renewal owner', renewal?.owner ?? agreement.manager]]} />
         </Panel>
         <Panel title="Recent activity" action={more(agreement, 'activity', 'View all')} flush>
           {recent.length ? <Rows items={recent.map((a) => [a.event, `${formatDate(a.at)} · ${a.user}`])} /> : <Empty title="No activity yet" />}

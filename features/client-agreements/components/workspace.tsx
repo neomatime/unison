@@ -8,7 +8,7 @@ import { useConfirm } from '@/components/shared/confirm-provider'
 import { lifecycleActions, money, toCsv, type Agreement } from '../model'
 import { useAgreements } from '../store'
 import { NewAmendmentDialog } from './amendment-dialogs'
-import { AgreementStatus, BASE, Breadcrumbs, Empty, Loading, Menu, Tabs, agreementHref, buttonClass, clientOf, downloadText, engagementOf, primaryClass } from './kit'
+import { AgreementStatus, BASE, Breadcrumbs, Empty, Loading, Menu, Tabs, agreementHref, buttonClass, downloadText, engagementOf, primaryClass } from './kit'
 import { ActivityTab, CreditsTab, DeliveryTab, DocumentsTab, RenewalsTab } from './tabs-operations'
 import { OverviewTab, ScopeTab, TermsTab } from './tabs-commercial'
 
@@ -24,7 +24,7 @@ export const WORKSPACE_TABS = [
 ] as const
 
 export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; tab: string }) {
-  const { agreements, ready, transition, notify } = useAgreements()
+  const { agreements, clientOf, ready, transition, notify } = useAgreements()
   const confirm = useConfirm()
   const [amending, setAmending] = useState(false)
   const agreement = agreements.find((item) => item.id === agreementId)
@@ -34,7 +34,7 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
   if (!agreement) {
     return (
       <div className="border border-border bg-card">
-        <Empty title="Agreement not found">Demo agreements you create last only for this browser session.</Empty>
+        <Empty title="Agreement not found">It may have been removed, or you may not have access to it.</Empty>
         <p className="pb-6 text-center"><Link href={`${BASE}/register`} className={buttonClass}>Back to Agreements</Link></p>
       </div>
     )
@@ -44,17 +44,17 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
   const Body = current.Body
 
   async function run(actionId: string, label: string) {
-    const ok = await confirm({ title: `${label}?`, message: 'This only changes the demonstration record. Nothing is sent, signed or invoiced.', confirmLabel: label, tone: actionId === 'terminate' ? 'danger' : 'default' })
+    const ok = await confirm({ title: `${label}?`, message: 'This changes the agreement\'s status. Nothing is sent, signed or invoiced.', confirmLabel: label, tone: actionId === 'terminate' ? 'danger' : 'default' })
     if (ok) transition(agreementId, actionId)
   }
 
   const exportSummary = (record: Agreement) => {
-    downloadText(`${record.id}-summary-demo.csv`, toCsv([
-      ['Demonstration data'], ['Agreement', record.id], ['Client', client.name], ['Engagement', engagement.name], ['Status', record.status],
+    downloadText(`${record.id}-summary.csv`, toCsv([
+      ['Agreement', record.id], ['Client', client.name], ['Engagement', engagement.name], ['Status', record.status],
       ['Monthly retainer', record.monthlyRetainer === null ? 'Not applicable' : money(record.monthlyRetainer)], ['Implementation fee', money(record.implementationFee)],
       ['Start', record.startDate], ['End', record.endDate],
     ]), 'text/csv')
-    notify('Demo summary downloaded.')
+    notify('Summary downloaded.')
   }
 
   return (
@@ -66,7 +66,8 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
             <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">{agreement.id}</h1>
             <AgreementStatus agreement={agreement} />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{client.name} <span aria-hidden="true">|</span> {engagement.name} <span aria-hidden="true">|</span> <span className="text-foreground">Simulated data</span></p>
+          <p className="mt-1 text-sm text-muted-foreground">{client.name} <span aria-hidden="true">|</span> {engagement.name} </p>
+          <p className="mt-1 text-xs text-muted-foreground">Status and commercial terms are saved. Renewals, documents, credits and delivery on the tabs are simulated.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href={`${BASE}/register`} className={buttonClass}><ArrowLeft className="size-4" aria-hidden="true" /> Back to Agreements</Link>

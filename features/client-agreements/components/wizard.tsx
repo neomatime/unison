@@ -9,16 +9,16 @@ import { useConfirm } from '@/components/shared/confirm-provider'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dropdown } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { catalogue, clients, durationOptions, engagements, noticeOptions, ownerOptions, paymentTermOptions, renewalMethodOptions, templatesFor } from '../data'
+import { catalogue, durationOptions, engagements, noticeOptions, ownerOptions, paymentTermOptions, renewalMethodOptions, templatesFor } from '../data'
 import {
-  CREDIT_RATE, DEMO_TODAY, VAT_RATE, WIZARD_STEPS, addDays, commercials, expiryDate, firstIncompleteStep, formatDate,
-  implementationCredits, money, stepErrors, type Draft,
+  CREDIT_RATE, VAT_RATE, WIZARD_STEPS, addDays, commercials, currentDate, expiryDate, firstIncompleteStep, formatDate,
+  implementationCredits, money, stepErrors, type Client, type Draft,
 } from '../model'
 import { useAgreements } from '../store'
 import { BASE, Badge, Breadcrumbs, Dialog, Empty, Filter, Loading, Panel, Rows, SearchBox, agreementHref, buttonClass, inputClass, linkClass, primaryClass } from './kit'
 
 /** Everything the steps and the summaries read, worked out once from the draft. */
-function derive(draft: Draft) {
+function derive(draft: Draft, clients: Client[]) {
   const client = clients.find((item) => item.id === draft.clientId)
   const engagement = engagements.find((item) => item.id === draft.engagementId)
   const services = draft.serviceIds.map((id) => catalogue.find((item) => item.id === id)!).filter(Boolean)
@@ -36,7 +36,7 @@ const money2 = (value: number) => money(value, true)
 export function AgreementWizard() {
   const router = useRouter()
   const confirm = useConfirm()
-  const { draft, agreements, ready, setDraft, resetDraft, submitDraft, notify } = useAgreements()
+  const { draft, agreements, clients, ready, setDraft, resetDraft, submitDraft, notify } = useAgreements()
   const [errors, setErrors] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const submitted = useRef(false)
@@ -53,7 +53,7 @@ export function AgreementWizard() {
   }, [dirty])
 
   if (!ready) return <Loading />
-  const facts = derive(draft)
+  const facts = derive(draft, clients)
 
   function go(to: number) {
     setErrors([])
@@ -81,9 +81,10 @@ export function AgreementWizard() {
     if (found.length) return setErrors(found)
     submitted.current = true
     setSubmitting(true)
-    const id = submitDraft()
-    if (id) router.push(agreementHref(id))
-    else { submitted.current = false; setSubmitting(false) }
+    void submitDraft().then((id) => {
+      if (id) router.push(agreementHref(id))
+      else { submitted.current = false; setSubmitting(false) }
+    })
   }
 
   const body = [ClientStep, EngagementStep, ScopeStep, CommercialStep, TermsStep, ReviewStep]
@@ -95,7 +96,7 @@ export function AgreementWizard() {
         <div>
           <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Agreements', href: BASE }, { label: 'New Agreement' }]} />
           <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">Create New Agreement</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Prototype with simulated data. Drafts last for this browser session.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Drafts last for this browser session. Submitting saves the agreement.</p>
         </div>
         <div className="flex gap-2">
           <button type="button" className={buttonClass} onClick={() => void cancel()}>Cancel</button>
@@ -163,15 +164,16 @@ const choice = (selected: boolean) => cn('flex w-full cursor-pointer items-start
 // ---- 1. Client ----
 
 function ClientStep({ draft, facts, setDraft, existing }: StepProps) {
+  const { clients } = useAgreements()
   const [query, setQuery] = useState('')
   const [show, setShow] = useState('Active')
-  const rows = clients.filter((c) => (!show || c.status === show) && `${c.name} ${c.industry} ${c.reference}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const rows = clients.filter((c) => c.status !== 'Archived' && (!show || c.status === show) && `${c.name} ${c.industry} ${c.reference}`.toLowerCase().includes(query.trim().toLowerCase()))
   return (
     <>
-      <Panel title="Select client" note="From UNISON's client register (simulated)." flush>
+      <Panel title="Select client" note="From UNISON's clients." flush>
         <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <SearchBox label="Search existing clients" value={query} onChange={setQuery} />
-          <Filter label="Status" value={show} options={['Active', 'Prospect']} onChange={setShow} />
+          <Filter label="Status" value={show} options={['Active', 'Onboarding']} onChange={setShow} />
         </div>
         <fieldset className="max-h-96 overflow-y-auto">
           <legend className="sr-only">Client</legend>
@@ -370,7 +372,7 @@ function TermsStep({ draft, facts, setDraft }: StepProps) {
       <div className="space-y-4">
         <Panel title="Agreement period">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Commencement date"><DatePicker aria-label="Commencement date" min={DEMO_TODAY} value={draft.startDate} onChange={(event) => setDraft({ startDate: event.target.value })} /></Field>
+            <Field label="Commencement date"><DatePicker aria-label="Commencement date" min={currentDate()} value={draft.startDate} onChange={(event) => setDraft({ startDate: event.target.value })} /></Field>
             {select('Duration', String(draft.months), durationOptions, (value) => setDraft({ months: Number(value) }), ' months')}
             <Field label="Expiry date"><input readOnly aria-label="Expiry date" className={inputClass} value={facts.endDate ? formatDate(facts.endDate) : 'Set by date and duration'} /></Field>
             {select('Agreement owner', draft.owner, ownerOptions, (value) => setDraft({ owner: value }))}
@@ -419,7 +421,7 @@ function ReviewStep({ draft, facts, setDraft, go }: StepProps) {
   const checks: [string, boolean][] = [
     ['Client selected', stepErrors(draft, 1).length === 0],
     ['Scope complete', stepErrors(draft, 3).length === 0],
-    ['Commercial rules validated (demo)', Boolean(facts.engagement)],
+    ['Commercial rules validated', Boolean(facts.engagement)],
     ['Agreement terms complete', stepErrors(draft, 5).length === 0],
   ]
   return (
@@ -453,7 +455,7 @@ function ReviewStep({ draft, facts, setDraft, go }: StepProps) {
           <input type="checkbox" checked={draft.reviewed} onChange={(event) => setDraft({ reviewed: event.target.checked })} className="accent-brand" />
           I have reviewed the agreement details.
         </label>
-        <p className="px-4 pb-3 text-xs text-muted-foreground">Checks are illustrative only. Submitting creates a simulated Pending Internal Approval agreement.</p>
+        <p className="px-4 pb-3 text-xs text-muted-foreground">Checks are illustrative only. Submitting saves the agreement as Pending Internal Approval. It is not sent or signed.</p>
       </Panel>
       {preview ? <TemplatePreview draft={draft} facts={facts} onClose={() => setPreview(false)} /> : null}
     </>

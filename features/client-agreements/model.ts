@@ -3,6 +3,8 @@
 
 /** The prototype's "today". Fixed, so days-remaining and renewal figures never drift. */
 export const DEMO_TODAY = '2026-12-16'
+/** The real current date (UTC), as YYYY-MM-DD. The demo date above only dates the sample records in data.ts. */
+export const currentDate = () => new Date().toISOString().slice(0, 10)
 
 export const STATUSES = [
   'Draft', 'Pending Internal Approval', 'Approved', 'Pending Client Signature', 'Signed', 'Active', 'Renewed', 'Expired', 'Terminated',
@@ -25,7 +27,7 @@ export type Engagement = {
 
 export type CatalogueService = { id: string; name: string; category: string; credits: number; description: string; owner: string }
 
-export type Client = { id: string; reference: string; name: string; industry: string; manager: string; status: 'Active' | 'Prospect' }
+export type Client = { id: string; reference: string; name: string; industry: string; manager: string; status: string }
 
 export type ContractedService = {
   serviceId: string
@@ -210,7 +212,7 @@ export const implementationCredits = (serviceIds: string[], catalogue: Catalogue
 
 // ---- portfolio ----
 
-export const isUpcomingRenewal = (agreement: Agreement, today = DEMO_TODAY) => {
+export const isUpcomingRenewal = (agreement: Agreement, today = currentDate()) => {
   const left = daysBetween(today, agreement.endDate)
   return agreement.status === 'Active' && left >= 0 && left <= RENEWAL_WINDOW_DAYS
 }
@@ -218,7 +220,7 @@ export const isUpcomingRenewal = (agreement: Agreement, today = DEMO_TODAY) => {
 export const isPending = (status: AgreementStatus) =>
   status === 'Pending Internal Approval' || status === 'Approved' || status === 'Pending Client Signature' || status === 'Signed'
 
-export function portfolioMetrics(agreements: Agreement[], today = DEMO_TODAY) {
+export function portfolioMetrics(agreements: Agreement[], today = currentDate()) {
   const active = agreements.filter((agreement) => agreement.status === 'Active')
   return {
     active: active.length,
@@ -274,7 +276,7 @@ export const emptyDraft = (): Draft => ({
 })
 
 /** Why this step cannot be left yet. An empty list means it can. */
-export function stepErrors(draft: Draft, step: number): string[] {
+export function stepErrors(draft: Draft, step: number, today = currentDate()): string[] {
   const errors: string[] = []
   if (step === 1 && !draft.clientId) errors.push('Select a client.')
   if (step === 2 && !draft.engagementId) errors.push('Select an engagement.')
@@ -282,7 +284,7 @@ export function stepErrors(draft: Draft, step: number): string[] {
   if (step === 4 && !draft.engagementId) errors.push('Select an engagement before confirming commercial terms.')
   if (step === 5) {
     if (!draft.startDate) errors.push('Enter a commencement date.')
-    else if (draft.startDate < DEMO_TODAY) errors.push('The commencement date cannot be in the past.')
+    else if (draft.startDate < today) errors.push('The commencement date cannot be in the past.')
     if (!draft.months) errors.push('Choose a duration.')
     if (!draft.owner) errors.push('Choose an agreement owner.')
     if (!draft.template) errors.push('Choose an agreement template.')

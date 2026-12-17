@@ -7,15 +7,15 @@ import { useState, type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 import {
-  AMENDMENT_STATUSES, AMENDMENT_TYPES, DEMO_TODAY, RENEWAL_STAGES, STATUSES, daysBetween, formatDate, isExecuted, isPending,
-  isUpcomingRenewal, money, portfolioMetrics, type Agreement, type Amendment, type Renewal,
+  AMENDMENT_STATUSES, AMENDMENT_TYPES, RENEWAL_STAGES, STATUSES, currentDate, daysBetween, formatDate, isExecuted, isPending,
+  isUpcomingRenewal, money, portfolioMetrics, type Agreement, type Amendment, type Renewal, type Client,
 } from '../model'
 import { engagements } from '../data'
 import { useAgreements } from '../store'
 import { AmendmentDetail, NewAmendmentDialog } from './amendment-dialogs'
 import {
   AgreementStatus, BASE, Badge, Breadcrumbs, DataTable, Dialog, Empty, ExportButton, Filter, Loading, Menu, Panel, SearchBox, Stats, Tabs,
-  agreementHref, buttonClass, clientOf, engagementOf, linkClass, primaryClass, type Column,
+  agreementHref, buttonClass, engagementOf, linkClass, primaryClass, type Column,
 } from './kit'
 
 const TABS = [
@@ -33,7 +33,7 @@ function Frame({ tab, children }: { tab: string; children: ReactNode }) {
         <div>
           <Breadcrumbs items={[{ label: 'Commercial' }, { label: 'Agreements' }]} />
           <h1 className="font-brand text-[1.625rem] font-light tracking-tight sm:text-[1.875rem]">Agreements</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Client relationships, commercial commitments, renewals and amendments. <span className="text-foreground">Prototype with simulated data.</span></p>
+          <p className="mt-1 text-sm text-muted-foreground">Client relationships, commercial commitments, renewals and amendments. <span className="text-foreground">Agreements are saved; renewals, amendments, documents, credits and delivery are still simulated.</span></p>
         </div>
         <Link href={`${BASE}/new`} className={primaryClass}><Plus className="size-4" aria-hidden="true" /> New Agreement</Link>
       </header>
@@ -44,8 +44,8 @@ function Frame({ tab, children }: { tab: string; children: ReactNode }) {
 }
 
 const idLink = (id: string, tab = '') => <Link href={agreementHref(id, tab)} className={cn(linkClass, 'whitespace-nowrap')}>{id}</Link>
-const daysLeft = (agreement: Agreement) => daysBetween(DEMO_TODAY, agreement.endDate)
-const summaryRows = (list: Agreement[]) => [
+const daysLeft = (agreement: Agreement) => daysBetween(currentDate(), agreement.endDate)
+const summaryRows = (list: Agreement[], clientOf: (id: string) => Client) => [
   ['Agreement', 'Client', 'Engagement', 'Monthly retainer', 'Monthly credits', 'Start', 'End', 'Relationship manager', 'Status', 'Risk'],
   ...list.map((a) => [a.id, clientOf(a.clientId).name, engagementOf(a.engagementId).name, a.monthlyRetainer ?? '', a.monthlyCredits ?? '', a.startDate, a.endDate, a.manager, a.status, a.risk ?? '']),
 ]
@@ -72,7 +72,7 @@ function useRowMenu() {
   return { menu, dialog }
 }
 
-function agreementColumns(menu: (a: Agreement) => ReactNode, full: boolean): Column<Agreement>[] {
+function agreementColumns(menu: (a: Agreement) => ReactNode, full: boolean, clientOf: (id: string) => Client): Column<Agreement>[] {
   const columns: (Column<Agreement> | false)[] = [
     { key: 'id', label: 'Agreement ID', cell: (a) => idLink(a.id), sort: (a) => a.id },
     { key: 'client', label: 'Client', cell: (a) => clientOf(a.clientId).name, sort: (a) => clientOf(a.clientId).name },
@@ -91,7 +91,7 @@ function agreementColumns(menu: (a: Agreement) => ReactNode, full: boolean): Col
 // ---- Overview ----
 
 export function OverviewScreen() {
-  const { agreements } = useAgreements()
+  const { agreements, clientOf } = useAgreements()
   const { menu, dialog } = useRowMenu()
   const metrics = portfolioMetrics(agreements)
   const upcoming = agreements.filter((a) => isUpcomingRenewal(a)).sort((a, b) => a.endDate.localeCompare(b.endDate))
@@ -128,7 +128,7 @@ export function OverviewScreen() {
         </Panel>
       </div>
       <Panel title="Recent agreements" action={viewAll(`${BASE}/register`)} flush>
-        <DataTable caption="Recent agreements" rows={recent} rowKey={(a) => a.id} columns={agreementColumns(menu, false)} />
+        <DataTable caption="Recent agreements" rows={recent} rowKey={(a) => a.id} columns={agreementColumns(menu, false, clientOf)} />
       </Panel>
       {dialog}
     </Frame>
@@ -140,7 +140,7 @@ export function OverviewScreen() {
 const EXPIRY = ['Within 120 days', 'Within 12 months', 'Later']
 
 export function RegisterScreen() {
-  const { agreements, notify } = useAgreements()
+  const { agreements, clientOf, notify } = useAgreements()
   const { menu, dialog } = useRowMenu()
   const [query, setQuery] = useState('')
   const [engagement, setEngagement] = useState('')
@@ -159,7 +159,7 @@ export function RegisterScreen() {
   })
   return (
     <Frame tab={`${BASE}/register`}>
-      <Panel title="Agreement register" note="All client agreements with status, commercial terms and key dates." flush action={<ExportButton filename="client-agreements-demo.csv" rows={() => summaryRows(rows)} onDone={notify} />}>
+      <Panel title="Agreement register" note="All client agreements with status, commercial terms and key dates." flush action={<ExportButton filename="agreements.csv" rows={() => summaryRows(rows, clientOf)} onDone={notify} />}>
         <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <SearchBox label="Search agreements" value={query} onChange={setQuery} />
           <Filter label="Partnership" value={engagement} options={engagements.map((e) => e.name)} onChange={setEngagement} />
@@ -167,7 +167,7 @@ export function RegisterScreen() {
           <Filter label="Client" value={client} options={[...new Set(agreements.map((a) => clientOf(a.clientId).name))].sort()} onChange={setClient} />
           <Filter label="Expiry" value={expiry} options={EXPIRY} onChange={setExpiry} />
         </div>
-        <DataTable caption="Agreement register" rows={rows} rowKey={(a) => a.id} columns={agreementColumns(menu, true)} />
+        <DataTable caption="Agreement register" rows={rows} rowKey={(a) => a.id} columns={agreementColumns(menu, true, clientOf)} />
       </Panel>
       {dialog}
     </Frame>
@@ -219,7 +219,7 @@ function Timeline({ items }: { items: { key: string; date: string; title: ReactN
 
 export function RenewalsScreen() {
   const router = useRouter()
-  const { agreements, renewals, startRenewal, notify } = useAgreements()
+  const { agreements, clientOf, renewals, startRenewal, notify } = useAgreements()
   const [view, setView] = useState<'Table' | 'Timeline'>('Table')
   const [query, setQuery] = useState('')
   const [stage, setStage] = useState('')
@@ -291,7 +291,7 @@ export function RenewalsScreen() {
 
 export function AmendmentsScreen() {
   const router = useRouter()
-  const { agreements, amendments, notify } = useAgreements()
+  const { agreements, clientOf, amendments, notify } = useAgreements()
   const [view, setView] = useState<'Table' | 'Timeline'>('Table')
   const [query, setQuery] = useState('')
   const [type, setType] = useState('')
@@ -321,7 +321,7 @@ export function AmendmentsScreen() {
         { label: 'Total amendments', value: amendments.length, detail: 'All time' },
         { label: 'Active amendments', value: amendments.filter((m) => m.status === 'Active').length, detail: 'Currently in effect' },
         { label: 'Pending approval', value: amendments.filter((m) => m.status === 'Pending approval').length },
-        { label: 'Effective this month', value: amendments.filter((m) => m.effectiveDate.startsWith(DEMO_TODAY.slice(0, 7))).length },
+        { label: 'Effective this month', value: amendments.filter((m) => m.effectiveDate.startsWith(currentDate().slice(0, 7))).length },
         { label: 'In progress', value: amendments.filter((m) => m.status !== 'Active').length },
       ]} />
       <Strip title="Amendment lifecycle" note="The standard process for changing an existing client agreement." steps={[
