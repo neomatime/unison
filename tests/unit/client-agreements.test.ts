@@ -121,6 +121,7 @@ test('the agreements table is tenant-isolated, rights-gated, audited and cannot 
   assert.doesNotMatch(sql, /grant [^;]*delete[^;]* on public\.agreements/)
   assert.match(sql, /record_audit_event/)
   assert.match(sql, /A signed agreement cannot be edited/)
+  assert.match(sql, /Recording an approval needs the Approve right/)
   assert.match(sql, /starts as Draft or Pending Internal Approval/)
 })
 

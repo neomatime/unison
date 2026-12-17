@@ -84,6 +84,10 @@ begin
     if not (new.status = any (allowed)) then
       raise exception 'An agreement cannot move from % to %.', old.status, new.status using errcode = '23514';
     end if;
+    -- Recording an internal approval needs the Approve right, whoever makes the change, not only through the app.
+    if new.status = 'Approved' and not public.has_right(new.organization_id, 'agreements', 'approve') then
+      raise exception 'Recording an approval needs the Approve right.' using errcode = '42501';
+    end if;
     if new.status = 'Signed' and new.signed_on is null then new.signed_on := current_date; end if;
   end if;
 
