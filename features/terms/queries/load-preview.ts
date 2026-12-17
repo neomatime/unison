@@ -11,7 +11,7 @@ export type TemplateInfo = {
   id: string
   targetKind: 'company' | 'retainer' | 'project' | 'support'
   targetKey: string | null
-  appliesTo: 'quote' | 'invoice' | 'both'
+  appliesTo: 'quote' | 'invoice' | 'both' | 'agreement'
   title: string
 }
 

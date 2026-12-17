@@ -8,7 +8,7 @@ import { groupTemplates, templateStatus } from '../grouping'
 import { listTermsTemplates } from '../queries/list-terms-templates'
 import { NewTemplateForm } from './new-template-form'
 
-const APPLIES: Record<string, string> = { quote: 'Quotes', invoice: 'Invoices', both: 'Quotes and invoices' }
+const APPLIES: Record<string, string> = { quote: 'Quotes', invoice: 'Invoices', both: 'Quotes and invoices', agreement: 'Agreements' }
 const badge = 'mr-2 mt-1.5 inline-block border px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide'
 
 export async function TermsListScreen() {

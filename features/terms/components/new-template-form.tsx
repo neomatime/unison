@@ -41,6 +41,7 @@ export function NewTemplateForm() {
           <option value="quote">Quotes</option>
           <option value="invoice">Invoices</option>
           <option value="both">Quotes and invoices</option>
+          <option value="agreement">Agreements</option>
         </Dropdown>
       </label>
       <label className="text-sm font-medium">

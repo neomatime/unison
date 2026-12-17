@@ -4,7 +4,7 @@ export type TemplateSummary = {
   id: string
   targetKind: 'company' | 'retainer' | 'project' | 'support'
   targetKey: string | null
-  appliesTo: 'quote' | 'invoice' | 'both'
+  appliesTo: 'quote' | 'invoice' | 'both' | 'agreement'
   title: string
   current: { version: number; effectiveFrom: string } | null
   upcoming: { version: number; effectiveFrom: string } | null

@@ -25,7 +25,7 @@ export const WORKSPACE_TABS = [
 ] as const
 
 export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; tab: string }) {
-  const { agreements, clientOf, engagementOf, ready, transition, notify } = useAgreements()
+  const { agreements, clientOf, engagementOf, ready, transition, shortcut, notify } = useAgreements()
   const confirm = useConfirm()
   const [amending, setAmending] = useState(false)
   const [ending, setEnding] = useState(false)
@@ -51,6 +51,19 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
     const ok = await confirm({ title: `${label}?`, message: 'This changes the agreement\'s status. Nothing is sent, signed or invoiced.', confirmLabel: label, tone: actionId === 'terminate' ? 'danger' : 'default' })
     if (ok) transition(agreementId, actionId)
   }
+
+  const nextStep = agreement.status === 'Draft' || agreement.status === 'Pending Internal Approval' || agreement.status === 'Approved'
+    ? { kind: 'send' as const, label: 'Approve and send for signature', message: 'This submits the agreement, records the internal approval, produces the agreement document from its clauses and marks it as sent for signature. Nothing is emailed. Recording an approval needs the Approve right.' }
+    : agreement.status === 'Pending Client Signature'
+      ? { kind: 'signed' as const, label: 'Record signed', message: 'This marks the agreement as signed and activates it.' }
+      : null
+  async function runNextStep() {
+    if (!nextStep) return
+    const ok = await confirm({ title: `${nextStep.label}?`, message: nextStep.message, confirmLabel: nextStep.label, tone: 'default' })
+    if (ok) void shortcut(agreementId, nextStep.kind)
+  }
+  // The steps the two shortcuts replace stay out of the menu.
+  const COVERED = ['submit', 'approve', 'send', 'sign']
 
   const exportSummary = (record: Agreement) => {
     downloadText(`${record.id}-summary.csv`, toCsv([
@@ -78,12 +91,13 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
           <button type="button" className={primaryClass} onClick={() => (agreement.status === 'Active' ? setAmending(true) : notify('Only an active agreement can be amended.'))}>
             <Pencil className="size-4" aria-hidden="true" /> Amend Agreement
           </button>
+          {nextStep ? <button type="button" className={primaryClass} onClick={() => void runNextStep()}>{nextStep.label}</button> : null}
           <Menu
             label="More actions"
             triggerClass={buttonClass}
             trigger={<>More <ChevronDown className="size-4" aria-hidden="true" /></>}
             items={[
-              ...lifecycleActions(agreement.status).map((action) => ({ label: action.id === 'terminate' ? 'End agreement…' : action.label, danger: action.id === 'terminate', onSelect: () => void run(action.id, action.label) })),
+              ...lifecycleActions(agreement.status).filter((action) => !COVERED.includes(action.id)).map((action) => ({ label: action.id === 'terminate' ? 'End agreement…' : action.label, danger: action.id === 'terminate', onSelect: () => void run(action.id, action.label) })),
               { label: 'Export summary', onSelect: () => exportSummary(agreement) },
               { label: 'Email to client (needs backend)', onSelect: () => notify('Sending becomes available with backend integration. Nothing was sent.') },
             ]}

@@ -20,9 +20,9 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? '')
 
 export async function createTermsTemplateAction(_previous: ActionState, form: FormData): Promise<ActionState> {
   const kind = text(form, 'targetKind').trim()
-  if (!['retainer', 'project', 'support'].includes(kind)) return { error: 'Choose what the template is for.' }
   const appliesTo = text(form, 'appliesTo').trim()
-  if (!['quote', 'invoice', 'both'].includes(appliesTo)) return { error: 'Choose whether it is for quotes, invoices or both.' }
+  if (!['quote', 'invoice', 'both', 'agreement'].includes(appliesTo)) return { error: 'Choose whether it is for quotes, invoices, both or agreements.' }
+  if (!['retainer', 'project', 'support'].includes(kind)) return { error: 'Choose what the template is for.' }
   const { organization, db } = await documentContext()
   const created = await db.rpc('create_terms_template', {
     p_org: organization.id, p_target_kind: kind, p_target_key: text(form, 'targetKey').trim(), p_applies_to: appliesTo, p_title: text(form, 'title'),

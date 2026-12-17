@@ -41,6 +41,6 @@ export function termsTargetsFor(offering: { kind: 'retainer' | 'project' | 'supp
   return targets
 }
 
-export function appliesToKind(appliesTo: 'quote' | 'invoice' | 'both', kind: 'quote' | 'invoice'): boolean {
+export function appliesToKind(appliesTo: 'quote' | 'invoice' | 'both' | 'agreement', kind: 'quote' | 'invoice'): boolean {
   return appliesTo === 'both' || appliesTo === kind
 }

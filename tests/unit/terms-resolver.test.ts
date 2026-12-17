@@ -8,8 +8,8 @@ const layer = (over: Partial<ResolvedLayer> & Pick<ResolvedLayer, 'layer' | 'bod
   templateId: `t-${over.layer}`, versionId: `v-${over.layer}`, version: 1, inclusions: '', ...over,
 })
 
-test('the placeholder names are exactly the five the spec allows', () => {
-  assert.deepEqual([...TERMS_PLACEHOLDERS], ['monthly_fee', 'monthly_credits', 'initiative_limit', 'valid_days', 'payment_days'])
+test('the placeholder names are the five for quotes and invoices, then the seven filled on an agreement', () => {
+  assert.deepEqual([...TERMS_PLACEHOLDERS], ['monthly_fee', 'monthly_credits', 'initiative_limit', 'valid_days', 'payment_days', 'client_name', 'agreement_reference', 'plan_name', 'start_date', 'end_date', 'term_months', 'notice_days'])
 })
 
 test('placeholdersIn lists each placeholder once, in order of first use', () => {
