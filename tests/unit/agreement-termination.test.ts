@@ -66,3 +66,11 @@ test('room invites: the HiVE key stays on the server, the action checks the righ
   assert.match(sql, /grant select, insert on public\.onboarding_room_invites/)
   assert.doesNotMatch(sql, /grant[^;]*\b(update|delete)\b/)
 })
+
+test('the feed adds client, engagement and monthly credits, and still carries no prices, discounts or services', () => {
+  const sql = readFileSync('supabase/migrations/20261217130000_agreements_feed_engagement.sql', 'utf8').split('\n').filter((line) => !line.trim().startsWith('--')).join('\n')
+  for (const field of ["'clientId', s.client_id", "'engagement', s.engagement", "'monthlyCredits', s.monthly_credits", "'documents'", "'terminatedOn'"]) assert.ok(sql.includes(field), field)
+  for (const banned of ['monthly_retainer', 'implementation_fee', 'discount', 'credit_rate', 's.services', 'pricing_exception', 'commercial_owner'])
+    assert.ok(!sql.includes(banned), `the feed must not expose ${banned}`)
+  assert.match(sql, /grant execute on function public\.get_agreements_for_api_key/)
+})

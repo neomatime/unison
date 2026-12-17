@@ -11,7 +11,7 @@ const headers = { 'Cache-Control': 'no-store' }
 
 type RpcResult = { data: { agreements: unknown[]; nextCursor: string | null } | null; error: { message: string } | null }
 
-// Read-only agreement status feed for HIVE: reference, status and dates only. The bearer key is the same one the client feed uses
+// Read-only agreement status feed for HIVE: reference, status, dates, client, engagement, monthly credits and document counts; never prices or services. The bearer key is the same one the client feed uses
 // and is checked inside get_agreements_for_api_key, which scopes the result to the key's organisation.
 export async function GET(request: NextRequest) {
   const auth = request.headers.get('authorization')
