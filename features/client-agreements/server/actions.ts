@@ -61,6 +61,7 @@ export type TransitionResult = { error: string; status?: undefined } | { status:
 /** Moves an agreement along its lifecycle. Recording an approval needs the Approve right; every other step needs Edit. */
 export async function transitionAgreementAction(reference: string, actionId: string): Promise<TransitionResult> {
   if (typeof reference !== 'string' || !/^HIM-AGR-\d{4,}$/.test(reference) || typeof actionId !== 'string') return { error: 'That agreement is invalid.' }
+  if (actionId === 'terminate') return { error: 'End an agreement with a request that is approved. Use End agreement.' }
   const denied = await rightDenied('agreements', actionId === 'approve' ? 'approve' : 'edit')
   if (denied) return { error: denied }
   const { organization, db } = await writeContext()

@@ -13,6 +13,7 @@ import {
 } from '../model'
 import { useAgreements } from '../store'
 import { Badge, DataTable, Dialog, Empty, ExportButton, Filter, Panel, Progress, Rows, SearchBox, Stats, buttonClass, downloadText, linkClass, primaryClass } from './kit'
+import { DocumentRegister } from './document-register'
 import type { TabProps } from './tabs-commercial'
 
 // ---- derived figures, shared with the Overview tab ----
@@ -228,6 +229,7 @@ export function DocumentsTab({ agreement }: TabProps) {
 
   return (
     <>
+      <div className="mb-4"><DocumentRegister reference={agreement.id} /></div>
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Panel title="Executed agreement">
           {executed ? (
