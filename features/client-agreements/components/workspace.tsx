@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/shared/confirm-provider'
 import { lifecycleActions, money, toCsv, type Agreement } from '../model'
 import { useAgreements } from '../store'
 import { NewAmendmentDialog } from './amendment-dialogs'
+import { EndAgreementDialog, TerminationBanner } from './termination'
 import { AgreementStatus, BASE, Breadcrumbs, Empty, Loading, Menu, Tabs, agreementHref, buttonClass, downloadText, primaryClass } from './kit'
 import { ActivityTab, CreditsTab, DeliveryTab, DocumentsTab, RenewalsTab } from './tabs-operations'
 import { OverviewTab, ScopeTab, TermsTab } from './tabs-commercial'
@@ -27,6 +28,8 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
   const { agreements, clientOf, engagementOf, ready, transition, notify } = useAgreements()
   const confirm = useConfirm()
   const [amending, setAmending] = useState(false)
+  const [ending, setEnding] = useState(false)
+  const [endingKey, setEndingKey] = useState(0)
   const agreement = agreements.find((item) => item.id === agreementId)
   const current = WORKSPACE_TABS.find((item) => item.slug === tab) ?? WORKSPACE_TABS[0]
 
@@ -44,6 +47,7 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
   const Body = current.Body
 
   async function run(actionId: string, label: string) {
+    if (actionId === 'terminate') return setEnding(true)
     const ok = await confirm({ title: `${label}?`, message: 'This changes the agreement\'s status. Nothing is sent, signed or invoiced.', confirmLabel: label, tone: actionId === 'terminate' ? 'danger' : 'default' })
     if (ok) transition(agreementId, actionId)
   }
@@ -79,17 +83,19 @@ export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; 
             triggerClass={buttonClass}
             trigger={<>More <ChevronDown className="size-4" aria-hidden="true" /></>}
             items={[
-              ...lifecycleActions(agreement.status).map((action) => ({ label: action.label, danger: action.id === 'terminate', onSelect: () => void run(action.id, action.label) })),
+              ...lifecycleActions(agreement.status).map((action) => ({ label: action.id === 'terminate' ? 'End agreement…' : action.label, danger: action.id === 'terminate', onSelect: () => void run(action.id, action.label) })),
               { label: 'Export summary', onSelect: () => exportSummary(agreement) },
               { label: 'Email to client (needs backend)', onSelect: () => notify('Sending becomes available with backend integration. Nothing was sent.') },
             ]}
           />
         </div>
       </header>
+      <TerminationBanner reference={agreement.id} refreshKey={endingKey} />
       <Tabs label="Agreement sections" current={agreementHref(agreement.id, current.slug)} items={WORKSPACE_TABS.map((item) => ({ label: item.label, href: agreementHref(agreement.id, item.slug) }))} />
       <div key={current.slug} className="unison-view-fade space-y-4">
         <Body agreement={agreement} amend={() => (agreement.status === 'Active' ? setAmending(true) : notify('Only an active agreement can be amended.'))} />
       </div>
+      {ending ? <EndAgreementDialog reference={agreement.id} onClose={() => setEnding(false)} onDone={() => { setEndingKey((key) => key + 1); notify('Request sent. The agreement stays active until it is approved.') }} /> : null}
       {amending ? <NewAmendmentDialog agreementId={agreement.id} onClose={() => setAmending(false)} /> : null}
     </>
   )
