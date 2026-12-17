@@ -11,7 +11,8 @@ export const STATUSES = [
 ] as const
 export type AgreementStatus = (typeof STATUSES)[number]
 
-export type EngagementId = 'signature' | 'growth' | 'private' | 'reserve' | 'project'
+/** The plan code from LOGIC ONE (for example 'growth'), or 'project'. */
+export type EngagementId = string
 
 export type Engagement = {
   id: EngagementId
@@ -23,9 +24,16 @@ export type Engagement = {
   monthlyCredits: number | null
   billingCycle: 'Monthly' | 'Milestone based'
   ruleVersion: string
+  /** The once-off implementation fee and credits LOGIC ONE sets for this partnership. Null where it sets none. */
+  implementationFee: number | null
+  implementationCredits: number | null
 }
 
-export type CatalogueService = { id: string; name: string; category: string; credits: number; description: string; owner: string }
+/** What LOGIC ONE currently offers, as the wizard and the server use it. `revision` is LOGIC ONE's own revision of the price list. */
+export type Pricing = { revision: string; engagements: Engagement[]; catalogue: CatalogueService[] }
+
+/** `price` is a binding rand price from LOGIC ONE, or null when none is approved (projects are usually credit ranges). */
+export type CatalogueService = { id: string; name: string; category: string; credits: number; description: string; owner: string; price?: number | null }
 
 export type Client = { id: string; reference: string; name: string; industry: string; manager: string; status: string }
 
@@ -147,6 +155,7 @@ export type Draft = {
 }
 
 export const VAT_RATE = 0.15
+/** Only the sample agreements in data.ts carry a rate per credit. LOGIC ONE sets implementation fees itself, so new agreements store 0. */
 export const CREDIT_RATE = 250
 /** How many active client agreements the business is set up to carry. Illustrative. */
 export const CLIENT_CAPACITY = 28
@@ -205,6 +214,17 @@ export function commercials(input: CommercialInput) {
     annualRetainer: retainer * Math.min(12, input.months),
     contractedExcl: retainer * input.months + implementation,
   }
+}
+
+/**
+ * The once-off implementation fee, from LOGIC ONE. A partnership has one fee per tier. A project is the sum of the chosen
+ * projects' approved prices; `priced` is false when any of them has none, so no price is invented for it.
+ */
+export function implementationFeeFor(engagement: Engagement, serviceIds: string[], catalogue: CatalogueService[]): { fee: number; priced: boolean } {
+  if (engagement.monthlyRetainer !== null) return { fee: engagement.implementationFee ?? 0, priced: engagement.implementationFee !== null }
+  const chosen = [...new Set(serviceIds)].map((id) => catalogue.find((service) => service.id === id))
+  const priced = chosen.length > 0 && chosen.every((service) => typeof service?.price === 'number')
+  return { fee: priced ? chosen.reduce((sum, service) => sum + (service?.price ?? 0), 0) : 0, priced }
 }
 
 export const implementationCredits = (serviceIds: string[], catalogue: CatalogueService[]) =>
@@ -276,12 +296,18 @@ export const emptyDraft = (): Draft => ({
 })
 
 /** Why this step cannot be left yet. An empty list means it can. */
-export function stepErrors(draft: Draft, step: number, today = currentDate()): string[] {
+export function stepErrors(draft: Draft, step: number, today = currentDate(), pricing?: Pricing): string[] {
   const errors: string[] = []
   if (step === 1 && !draft.clientId) errors.push('Select a client.')
   if (step === 2 && !draft.engagementId) errors.push('Select an engagement.')
   if (step === 3 && draft.serviceIds.length === 0) errors.push('Select at least one product or service.')
   if (step === 4 && !draft.engagementId) errors.push('Select an engagement before confirming commercial terms.')
+  if (step === 4 && pricing) {
+    const engagement = pricing.engagements.find((item) => item.id === draft.engagementId)
+    if (engagement && engagement.monthlyRetainer === null && !implementationFeeFor(engagement, draft.serviceIds, pricing.catalogue).priced && !draft.exceptionNote.trim()) {
+      errors.push('The chosen projects have no approved price in LOGIC ONE. Request a pricing exception to agree one.')
+    }
+  }
   if (step === 5) {
     if (!draft.startDate) errors.push('Enter a commencement date.')
     else if (draft.startDate < today) errors.push('The commencement date cannot be in the past.')
@@ -294,7 +320,7 @@ export function stepErrors(draft: Draft, step: number, today = currentDate()): s
 }
 
 /** The first of steps 1–5 that is incomplete, or 0 when all are complete. */
-export const firstIncompleteStep = (draft: Draft) => [1, 2, 3, 4, 5].find((step) => stepErrors(draft, step).length > 0) ?? 0
+export const firstIncompleteStep = (draft: Draft, pricing?: Pricing) => [1, 2, 3, 4, 5].find((step) => stepErrors(draft, step, currentDate(), pricing).length > 0) ?? 0
 
 export function buildAgreement(draft: Draft, engagement: Engagement, catalogue: CatalogueService[], client: Client, id: string): Agreement {
   const endDate = expiryDate(draft.startDate, draft.months)
@@ -306,9 +332,9 @@ export function buildAgreement(draft: Draft, engagement: Engagement, catalogue: 
     risk: null,
     monthlyRetainer: engagement.monthlyRetainer,
     monthlyCredits: engagement.monthlyCredits,
-    implementationFee: implementationCredits(draft.serviceIds, catalogue) * CREDIT_RATE,
+    implementationFee: implementationFeeFor(engagement, draft.serviceIds, catalogue).fee,
     discount: 0,
-    creditRate: CREDIT_RATE,
+    creditRate: 0,
     startDate: draft.startDate,
     months: draft.months,
     endDate,

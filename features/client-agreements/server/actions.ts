@@ -6,12 +6,13 @@ import { listOrganizationMembers } from '@/features/memberships/queries/list-org
 import { writeContext } from '@/features/crm-workspace/server-context'
 import { rightDenied } from '@/features/rights/server'
 import { isUuid } from '@/lib/utils'
-import { catalogue, durationOptions, engagements, noticeOptions, ownerOptions, paymentTermOptions, renewalMethodOptions, templatesFor } from '../data'
+import { durationOptions, noticeOptions, ownerOptions, paymentTermOptions, renewalMethodOptions, templatesFor } from '../data'
 import { buildAgreement, lifecycleActions, stepErrors, type Draft, type AgreementStatus } from '../model'
 import { clientFromRow, rowFromAgreement, type ClientRow } from '../rows'
+import { loadPricing } from './pricing'
 
-// Rights are checked here and again by the database. Prices and the catalogue still come from the app (LOGIC ONE is not connected),
-// so the money is recomputed on the server from the choices; nothing the browser says about amounts is trusted.
+// Rights are checked here and again by the database. Prices come from LOGIC ONE, read again here on the server, so the money is
+// recomputed from the choices; nothing the browser says about amounts is trusted.
 const refresh = () => revalidatePath('/commercial/agreements', 'layout')
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -21,6 +22,9 @@ export async function createAgreementAction(input: Draft): Promise<SaveResult> {
   const denied = await rightDenied('agreements', 'create')
   if (denied) return { error: denied }
 
+  const { pricing, error: pricingError } = await loadPricing()
+  if (!pricing) return { error: pricingError }
+  const { engagements, catalogue } = pricing
   const engagement = engagements.find((item) => item.id === input?.engagementId)
   const serviceIds = Array.isArray(input?.serviceIds) ? [...new Set(input.serviceIds.filter((id): id is string => typeof id === 'string'))] : []
   const valid = input && typeof input === 'object' && isUuid(input.clientId) && engagement
@@ -28,13 +32,13 @@ export async function createAgreementAction(input: Draft): Promise<SaveResult> {
     && typeof input.startDate === 'string' && DATE.test(input.startDate)
     && durationOptions.includes(input.months as never) && noticeOptions.includes(input.noticeDays as never)
     && ownerOptions.includes(input.owner as never) && paymentTermOptions.includes(input.paymentTerms as never)
-    && renewalMethodOptions.includes(input.renewalMethod as never) && templatesFor(engagement.id).includes(input.template)
+    && renewalMethodOptions.includes(input.renewalMethod as never) && templatesFor(engagement).includes(input.template)
     && typeof input.exceptionNote === 'string' && input.exceptionNote.length <= 500 && input.reviewed === true
   if (!valid) return { error: 'Those agreement details are not valid. Go back through the steps.' }
 
   const draft: Draft = { ...input, serviceIds, step: 6 }
   for (const step of [1, 2, 3, 4, 5, 6]) {
-    const found = stepErrors(draft, step)
+    const found = stepErrors(draft, step, undefined, pricing)
     if (found.length) return { error: found[0] }
   }
 

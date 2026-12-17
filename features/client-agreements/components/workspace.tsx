@@ -8,7 +8,7 @@ import { useConfirm } from '@/components/shared/confirm-provider'
 import { lifecycleActions, money, toCsv, type Agreement } from '../model'
 import { useAgreements } from '../store'
 import { NewAmendmentDialog } from './amendment-dialogs'
-import { AgreementStatus, BASE, Breadcrumbs, Empty, Loading, Menu, Tabs, agreementHref, buttonClass, downloadText, engagementOf, primaryClass } from './kit'
+import { AgreementStatus, BASE, Breadcrumbs, Empty, Loading, Menu, Tabs, agreementHref, buttonClass, downloadText, primaryClass } from './kit'
 import { ActivityTab, CreditsTab, DeliveryTab, DocumentsTab, RenewalsTab } from './tabs-operations'
 import { OverviewTab, ScopeTab, TermsTab } from './tabs-commercial'
 
@@ -24,7 +24,7 @@ export const WORKSPACE_TABS = [
 ] as const
 
 export function AgreementWorkspace({ agreementId, tab }: { agreementId: string; tab: string }) {
-  const { agreements, clientOf, ready, transition, notify } = useAgreements()
+  const { agreements, clientOf, engagementOf, ready, transition, notify } = useAgreements()
   const confirm = useConfirm()
   const [amending, setAmending] = useState(false)
   const agreement = agreements.find((item) => item.id === agreementId)

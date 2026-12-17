@@ -10,11 +10,11 @@ import {
 // ---- simulated LOGIC ONE ----
 
 export const engagements: Engagement[] = [
-  { id: 'signature', name: 'Signature Partnership', short: 'Signature', description: 'A comprehensive strategic engagement.', monthlyRetainer: 60000, monthlyCredits: 240, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2' },
-  { id: 'growth', name: 'Growth Partnership', short: 'Growth', description: 'An ongoing growth and operational improvement engagement.', monthlyRetainer: 25000, monthlyCredits: 100, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2' },
-  { id: 'private', name: 'Private Partnership', short: 'Private', description: 'A tailored specialist engagement.', monthlyRetainer: 15000, monthlyCredits: 50, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2' },
-  { id: 'reserve', name: 'HIMARK Reserve', short: 'Reserve', description: 'A selective access arrangement.', monthlyRetainer: 100000, monthlyCredits: 400, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2' },
-  { id: 'project', name: 'Project', short: 'Project', description: 'A standalone project-based engagement.', monthlyRetainer: null, monthlyCredits: null, billingCycle: 'Milestone based', ruleVersion: 'LOGIC ONE demo v2' },
+  { id: 'signature', name: 'Signature Partnership', short: 'Signature', description: 'A comprehensive strategic engagement.', monthlyRetainer: 60000, monthlyCredits: 240, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
+  { id: 'growth', name: 'Growth Partnership', short: 'Growth', description: 'An ongoing growth and operational improvement engagement.', monthlyRetainer: 25000, monthlyCredits: 100, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
+  { id: 'private', name: 'Private Partnership', short: 'Private', description: 'A tailored specialist engagement.', monthlyRetainer: 15000, monthlyCredits: 50, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
+  { id: 'reserve', name: 'HIMARK Reserve', short: 'Reserve', description: 'A selective access arrangement.', monthlyRetainer: 100000, monthlyCredits: 400, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
+  { id: 'project', name: 'Project', short: 'Project', description: 'A standalone project-based engagement.', monthlyRetainer: null, monthlyCredits: null, billingCycle: 'Milestone based', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
 ]
 
 export const catalogue: CatalogueService[] = [
@@ -32,8 +32,7 @@ export const durationOptions = [6, 12, 24, 36]
 export const noticeOptions = [30, 60, 90, 120]
 export const renewalMethodOptions = ['Review before expiry', 'Mutual renewal', 'Automatic renewal', 'No renewal']
 export const ownerOptions = ['Account Management', 'Commercial', 'Neo Matime', 'Lerato Maseko', 'Thando Ndlovu']
-export const templatesFor = (engagementId: EngagementId | '') => {
-  const engagement = engagements.find((item) => item.id === engagementId)
+export const templatesFor = (engagement: Engagement | undefined) => {
   return engagement ? [`${engagement.name} Agreement v1.0`, 'Master Services Agreement v1.0'] : []
 }
 

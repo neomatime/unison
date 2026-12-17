@@ -10,12 +10,10 @@ import { createPortal } from 'react-dom'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { Dropdown } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { engagements } from '../data'
 import { toCsv, type Agreement } from '../model'
 
 export const BASE = '/commercial/agreements'
 
-export const engagementOf = (id: string) => engagements.find((engagement) => engagement.id === id)!
 export const agreementHref = (id: string, tab = '') => `${BASE}/${id}${tab ? `/${tab}` : ''}`
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'

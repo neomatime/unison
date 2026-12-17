@@ -5,22 +5,20 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
-import { catalogue } from '../data'
 import { VAT_RATE, addDays, commercials, currentDate, daysBetween, formatDate, isExecuted, money, type Agreement } from '../model'
 import { useAgreements } from '../store'
-import { Badge, DataTable, Empty, Panel, Progress, Rows, Stats, agreementHref, buttonClass, engagementOf, linkClass } from './kit'
+import { Badge, DataTable, Empty, Panel, Progress, Rows, Stats, agreementHref, buttonClass, linkClass } from './kit'
 import { creditPosition, deliveryProgress } from './tabs-operations'
 
 export type TabProps = { agreement: Agreement; amend: () => void }
 
-const serviceOf = (id: string) => catalogue.find((item) => item.id === id)!
 const orDash = (value: number | null, format: (n: number) => string = String) => (value === null ? 'Not applicable' : format(value))
 const more = (agreement: Agreement, tab: string, label: string) => <Link href={agreementHref(agreement.id, tab)} className={cn(linkClass, 'text-xs')}>{label}</Link>
 
 // ---- Overview ----
 
 export function OverviewTab({ agreement, amend }: TabProps) {
-  const { activity, documents, renewals, clientOf, notify } = useAgreements()
+  const { activity, documents, renewals, clientOf, engagementOf, serviceOf, notify } = useAgreements()
   const client = clientOf(agreement.clientId)
   const totals = commercials(agreement)
   const credits = creditPosition(agreement)
@@ -162,6 +160,7 @@ export function TermsTab({ agreement, amend }: TabProps) {
 // ---- Scope of services ----
 
 export function ScopeTab({ agreement, amend }: TabProps) {
+  const { serviceOf } = useAgreements()
   const [selected, setSelected] = useState(agreement.services[0]?.serviceId ?? '')
   const service = agreement.services.find((s) => s.serviceId === selected) ?? agreement.services[0]
   const count = (status: string) => agreement.services.filter((s) => s.status === status).length

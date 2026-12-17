@@ -4,18 +4,58 @@ import test from 'node:test'
 
 import { modules } from '../../config/modules.ts'
 import { agreements, catalogue, clients, engagements, renewals, amendments, documents } from '../../features/client-agreements/data.ts'
+import { pricingFromOfferings } from '../../features/client-agreements/logic-one.ts'
 import { agreementFromRow, clientFromRow, rowFromAgreement } from '../../features/client-agreements/rows.ts'
 import {
   DEMO_TODAY, buildAgreement, commercials, daysBetween, emptyDraft, expiryDate, firstIncompleteStep, implementationCredits,
-  isUpcomingRenewal, lifecycleActions, money, nextReference, portfolioMetrics, stepErrors, toCsv,
+  implementationFeeFor, isUpcomingRenewal, lifecycleActions, money, nextReference, portfolioMetrics, stepErrors, toCsv,
 } from '../../features/client-agreements/model.ts'
 
 const growth = engagements.find((item) => item.id === 'growth')!
 
+// A LOGIC ONE price list, in the shape of its offerings feed. Values are test figures, not real prices.
+const offer = (key: string, kind: string, name: string, amount: number | null, credits: Record<string, unknown> | null, status = 'active') => ({
+  key, kind, name, status, description: null,
+  price: { model: amount === null ? 'credit_range' : 'fixed', currency: amount === null ? null : 'ZAR', amount, billingPeriod: kind === 'retainer' ? 'month' : amount === null ? null : 'once', binding: amount !== null },
+  credits,
+})
+const feed = [
+  offer('retainer:growth', 'retainer', 'Growth', 30000, { amount: 120, unit: 'month' }),
+  offer('retainer_implementation:growth', 'retainer_implementation', 'Growth implementation', 18000, { amount: 60, unit: 'once' }),
+  offer('retainer:signature', 'retainer', 'Signature', 70000, { amount: 280, unit: 'month' }),
+  offer('retainer:legacy', 'retainer', 'Legacy', 5000, { amount: 10, unit: 'month' }, 'archived'),
+  offer('project:digital-presence', 'project', 'Digital Presence', null, { minimum: 15, maximum: 150, unit: 'project' }),
+  offer('project:brand-refresh', 'project', 'Brand Refresh', 12000, { minimum: 20, maximum: 20, unit: 'project' }),
+]
+const priced = pricingFromOfferings(feed as never, 'rev1')
+
+test('LOGIC ONE supplies the partnerships, their implementation fee and the project catalogue', () => {
+  assert.deepEqual(priced.engagements.map((item) => item.id), ['signature', 'growth', 'project'], 'tiers in order, archived ones left out, Project last')
+  const tier = priced.engagements.find((item) => item.id === 'growth')!
+  assert.equal(tier.monthlyRetainer, 30000)
+  assert.equal(tier.monthlyCredits, 120)
+  assert.equal(tier.implementationFee, 18000)
+  assert.equal(tier.implementationCredits, 60)
+  assert.equal(tier.ruleVersion, 'LOGIC ONE rev1')
+  assert.equal(priced.engagements.find((item) => item.id === 'signature')!.implementationFee, null, 'no implementation offering means no fee is invented')
+  assert.deepEqual(priced.catalogue.map((item) => [item.id, item.price]), [['project:digital-presence', null], ['project:brand-refresh', 12000]])
+})
+
+test('an implementation fee is never worked out from credits', () => {
+  const tier = priced.engagements.find((item) => item.id === 'growth')!
+  assert.deepEqual(implementationFeeFor(tier, ['project:brand-refresh'], priced.catalogue), { fee: 18000, priced: true }, 'a partnership has one LOGIC ONE fee')
+  const project = priced.engagements.find((item) => item.id === 'project')!
+  assert.deepEqual(implementationFeeFor(project, ['project:brand-refresh'], priced.catalogue), { fee: 12000, priced: true })
+  assert.deepEqual(implementationFeeFor(project, ['project:brand-refresh', 'project:digital-presence'], priced.catalogue), { fee: 0, priced: false }, 'one unpriced project leaves the whole fee unpriced')
+  const draft = { ...emptyDraft(), clientId: 'c', engagementId: 'project', serviceIds: ['project:digital-presence'], startDate: '2027-01-01', template: 'x', owner: 'Account Management', paymentTerms: '30 days', renewalMethod: 'No renewal' }
+  assert.match(stepErrors(draft, 4, DEMO_TODAY, priced).join(' '), /no approved price/)
+  assert.equal(stepErrors({ ...draft, exceptionNote: 'Agreed with the client' }, 4, DEMO_TODAY, priced).length, 0, 'a recorded pricing exception lets it proceed')
+})
+
 test('the standard partnership flow matches the agreed commercial structure', () => {
   const credits = implementationCredits(['bpi', 'dt', 'bi', 'bi'], catalogue)
   assert.equal(credits, 90, 'a service picked twice counts once')
-  const totals = commercials({ monthlyRetainer: growth.monthlyRetainer, implementationFee: credits * 250, discount: 0, months: 12 })
+  const totals = commercials({ monthlyRetainer: growth.monthlyRetainer, implementationFee: 22500, discount: 0, months: 12 })
   assert.equal(totals.implementation, 22500)
   assert.equal(totals.initialExcl, 47500)
   assert.equal(totals.initialVat, 7125)
@@ -52,13 +92,15 @@ test('the wizard will not progress with missing or invalid information', () => {
 })
 
 test('submitting creates a pending agreement, never an active or signed one', () => {
-  const draft = { ...emptyDraft(), clientId: 'kalahari', engagementId: 'growth' as const, serviceIds: ['bpi', 'dt', 'bi'], startDate: '2027-01-01', template: 'x' }
+  const tier = priced.engagements.find((item) => item.id === 'growth')!
+  const draft = { ...emptyDraft(), clientId: 'kalahari', engagementId: 'growth', serviceIds: ['project:brand-refresh'], startDate: '2027-01-01', template: 'x' }
   const id = nextReference('HIM-AGR', agreements.map((item) => item.id))
-  const created = buildAgreement(draft, growth, catalogue, clients[0], id)
+  const created = buildAgreement(draft, tier, priced.catalogue, clients[0], id)
   assert.equal(id, 'HIM-AGR-0248')
   assert.equal(created.status, 'Pending Internal Approval')
   assert.equal(created.signedOn, null)
-  assert.equal(created.implementationFee, 22500)
+  assert.equal(created.implementationFee, 18000)
+  assert.equal(created.monthlyRetainer, 30000)
   assert.equal(created.endDate, '2027-12-31')
 })
 
@@ -130,6 +172,8 @@ test('saving and status changes check the right on the server and never trust br
   assert.match(actions, /rightDenied\('agreements', 'create'\)/)
   assert.match(actions, /rightDenied\('agreements', actionId === 'approve' \? 'approve' : 'edit'\)/)
   assert.match(actions, /buildAgreement\(draft, engagement, catalogue/)
+  assert.match(actions, /loadPricing\(\)/, 'prices are read from LOGIC ONE on the server')
+  assert.doesNotMatch(actions, /from '\.\.\/data'.*\b(engagements|catalogue)\b/, 'no prices from the app')
   assert.doesNotMatch(actions, /input\.(implementationFee|monthlyRetainer|discount|status)/)
   assert.match(readFileSync('app/(unison)/commercial/agreements/layout.tsx', 'utf8'), /requireViewOrRedirect\('agreements'\)/)
 })

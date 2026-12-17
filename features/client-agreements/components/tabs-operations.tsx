@@ -12,7 +12,7 @@ import {
   type Activity, type Agreement, type AgreementDocument,
 } from '../model'
 import { useAgreements } from '../store'
-import { Badge, DataTable, Dialog, Empty, ExportButton, Filter, Panel, Progress, Rows, SearchBox, Stats, buttonClass, downloadText, engagementOf, linkClass, primaryClass } from './kit'
+import { Badge, DataTable, Dialog, Empty, ExportButton, Filter, Panel, Progress, Rows, SearchBox, Stats, buttonClass, downloadText, linkClass, primaryClass } from './kit'
 import type { TabProps } from './tabs-commercial'
 
 // ---- derived figures, shared with the Overview tab ----
@@ -137,7 +137,7 @@ export function DeliveryTab({ agreement }: TabProps) {
 // ---- Renewals ----
 
 export function RenewalsTab({ agreement }: TabProps) {
-  const { renewals, documents, activity, startRenewal, addDocument, notify } = useAgreements()
+  const { renewals, documents, activity, engagementOf, startRenewal, addDocument, notify } = useAgreements()
   const renewal = renewals.find((r) => r.agreementId === agreement.id)
   const left = daysBetween(currentDate(), agreement.endDate)
   const recent = activity.filter((a) => a.agreementId === agreement.id && a.category === 'Renewals').slice(0, 4)

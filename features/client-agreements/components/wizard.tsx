@@ -9,24 +9,25 @@ import { useConfirm } from '@/components/shared/confirm-provider'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dropdown } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { catalogue, durationOptions, engagements, noticeOptions, ownerOptions, paymentTermOptions, renewalMethodOptions, templatesFor } from '../data'
+import { durationOptions, noticeOptions, ownerOptions, paymentTermOptions, renewalMethodOptions, templatesFor } from '../data'
 import {
-  CREDIT_RATE, VAT_RATE, WIZARD_STEPS, addDays, commercials, currentDate, expiryDate, firstIncompleteStep, formatDate,
-  implementationCredits, money, stepErrors, type Client, type Draft,
+  VAT_RATE, WIZARD_STEPS, addDays, commercials, currentDate, expiryDate, firstIncompleteStep, formatDate,
+  implementationFeeFor, money, stepErrors, type Client, type Draft, type Pricing,
 } from '../model'
 import { useAgreements } from '../store'
 import { BASE, Badge, Breadcrumbs, Dialog, Empty, Filter, Loading, Panel, Rows, SearchBox, agreementHref, buttonClass, inputClass, linkClass, primaryClass } from './kit'
 
 /** Everything the steps and the summaries read, worked out once from the draft. */
-function derive(draft: Draft, clients: Client[]) {
+function derive(draft: Draft, clients: Client[], pricing: Pricing) {
   const client = clients.find((item) => item.id === draft.clientId)
-  const engagement = engagements.find((item) => item.id === draft.engagementId)
-  const services = draft.serviceIds.map((id) => catalogue.find((item) => item.id === id)!).filter(Boolean)
-  const credits = implementationCredits(draft.serviceIds, catalogue)
-  const fee = credits * CREDIT_RATE
+  const engagement = pricing.engagements.find((item) => item.id === draft.engagementId)
+  const services = draft.serviceIds.map((id) => pricing.catalogue.find((item) => item.id === id)!).filter(Boolean)
+  // LOGIC ONE sets the implementation fee and its credits: one per partnership tier, or the chosen projects' own prices.
+  const { fee, priced } = engagement ? implementationFeeFor(engagement, draft.serviceIds, pricing.catalogue) : { fee: 0, priced: true }
+  const credits = engagement && engagement.monthlyRetainer !== null ? (engagement.implementationCredits ?? 0) : services.reduce((sum, service) => sum + service.credits, 0)
   const totals = commercials({ monthlyRetainer: engagement?.monthlyRetainer ?? null, implementationFee: fee, discount: 0, months: draft.months })
   const endDate = expiryDate(draft.startDate, draft.months)
-  return { client, engagement, services, credits, fee, totals, endDate, reviewDate: endDate ? addDays(endDate, -draft.noticeDays) : '' }
+  return { pricing, priced, client, engagement, services, credits, fee, totals, endDate, reviewDate: endDate ? addDays(endDate, -draft.noticeDays) : '' }
 }
 type Facts = ReturnType<typeof derive>
 
@@ -36,7 +37,7 @@ const money2 = (value: number) => money(value, true)
 export function AgreementWizard() {
   const router = useRouter()
   const confirm = useConfirm()
-  const { draft, agreements, clients, ready, setDraft, resetDraft, submitDraft, notify } = useAgreements()
+  const { draft, agreements, clients, pricing, pricingError, ready, setDraft, resetDraft, submitDraft, notify } = useAgreements()
   const [errors, setErrors] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
   const submitted = useRef(false)
@@ -53,7 +54,15 @@ export function AgreementWizard() {
   }, [dirty])
 
   if (!ready) return <Loading />
-  const facts = derive(draft, clients)
+  if (!pricing) {
+    return (
+      <div className="border border-border bg-card">
+        <Empty title="LOGIC ONE pricing is unavailable">{pricingError ?? 'Prices could not be loaded.'} Try again shortly.</Empty>
+        <p className="pb-6 text-center"><Link href={`${BASE}/register`} className={buttonClass}>Back to Agreements</Link></p>
+      </div>
+    )
+  }
+  const facts = derive(draft, clients, pricing)
 
   function go(to: number) {
     setErrors([])
@@ -62,7 +71,7 @@ export function AgreementWizard() {
   }
 
   function next() {
-    const found = stepErrors(draft, step)
+    const found = stepErrors(draft, step, undefined, facts.pricing)
     if (found.length) return setErrors(found)
     go(step + 1)
   }
@@ -75,9 +84,9 @@ export function AgreementWizard() {
 
   function submit() {
     if (submitted.current) return
-    const incomplete = firstIncompleteStep(draft)
+    const incomplete = firstIncompleteStep(draft, facts.pricing)
     if (incomplete) return setErrors([`Complete step ${incomplete}, ${WIZARD_STEPS[incomplete - 1]}, first.`])
-    const found = stepErrors(draft, 6)
+    const found = stepErrors(draft, 6, undefined, facts.pricing)
     if (found.length) return setErrors(found)
     submitted.current = true
     setSubmitting(true)
@@ -207,12 +216,12 @@ function EngagementStep({ draft, facts, setDraft }: StepProps) {
   const engagement = facts.engagement
   return (
     <>
-      <Panel title="Select partnership" note="Source: LOGIC ONE (simulated).">
+      <Panel title="Select partnership" note="Source: LOGIC ONE price list.">
         <fieldset className="space-y-2">
           <legend className="sr-only">Engagement</legend>
-          {engagements.map((item) => (
+          {facts.pricing.engagements.map((item) => (
             <label key={item.id} className={choice(draft.engagementId === item.id)}>
-              <input type="radio" name="engagement" checked={draft.engagementId === item.id} onChange={() => setDraft({ engagementId: item.id, template: templatesFor(item.id)[0], renewalMethod: item.id === 'project' ? 'No renewal' : 'Review before expiry' })} className="mt-1 accent-brand" />
+              <input type="radio" name="engagement" checked={draft.engagementId === item.id} onChange={() => setDraft({ engagementId: item.id, template: templatesFor(item)[0], renewalMethod: item.id === 'project' ? 'No renewal' : 'Review before expiry' })} className="mt-1 accent-brand" />
               <span><span className="font-brand block text-sm font-medium">{item.name}</span><span className="block text-xs text-muted-foreground">{item.description}</span></span>
             </label>
           ))}
@@ -226,7 +235,7 @@ function EngagementStep({ draft, facts, setDraft }: StepProps) {
               ['Partnership', engagement.name],
               ...(engagement.monthlyRetainer === null ? [] : [['Monthly retainer', money(engagement.monthlyRetainer)] as [string, ReactNode]]),
               ...(engagement.monthlyCredits === null ? [] : [['Monthly credits', engagement.monthlyCredits] as [string, ReactNode]]),
-              ['Billing', engagement.billingCycle], ['Implementation fee', 'Calculated from scope'], ['Source', engagement.ruleVersion],
+              ['Billing', engagement.billingCycle], ['Implementation fee', engagement.monthlyRetainer === null ? 'From the chosen projects' : engagement.implementationFee === null ? 'Not set in LOGIC ONE' : money(engagement.implementationFee)], ['Source', engagement.ruleVersion],
             ]} />
             <p className="px-4 py-3 text-xs text-muted-foreground">Final commercial terms are confirmed in step 4.</p>
           </>
@@ -242,11 +251,12 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [viewing, setViewing] = useState(false)
+  const catalogue = facts.pricing.catalogue
   const rows = catalogue.filter((s) => (!category || s.category === category) && s.name.toLowerCase().includes(query.trim().toLowerCase()))
   const toggle = (id: string) => setDraft({ serviceIds: draft.serviceIds.includes(id) ? draft.serviceIds.filter((item) => item !== id) : [...draft.serviceIds, id] })
   return (
     <>
-      <Panel title="Select products and services" note="Source: LOGIC ONE catalogue (simulated)." flush>
+      <Panel title="Select products and services" note="Source: LOGIC ONE projects." flush>
         <div className="flex flex-wrap gap-2 border-b border-border p-3">
           <SearchBox label="Search catalogue" value={query} onChange={setQuery} />
           <Filter label="Category" value={category} options={[...new Set(catalogue.map((s) => s.category))]} onChange={setCategory} />
@@ -257,11 +267,11 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
             <label key={s.id} className={cn(choice(draft.serviceIds.includes(s.id)), 'border-x-0 border-t-0 py-2.5')}>
               <input type="checkbox" checked={draft.serviceIds.includes(s.id)} onChange={() => toggle(s.id)} className="mt-1 accent-brand" />
               <span className="grid flex-1 grid-cols-[1fr_auto] gap-x-3 text-sm sm:grid-cols-[3fr_1fr_auto]">
-                <span>{s.name}</span><span className="hidden text-muted-foreground sm:block">{s.category}</span><span className="tabular-nums">{s.credits} credits</span>
+                <span>{s.name}</span><span className="hidden text-muted-foreground sm:block">{s.category}</span><span className="tabular-nums">{s.price == null ? 'No approved price' : money(s.price)}</span>
               </span>
             </label>
           ))}
-          {rows.length === 0 ? <Empty title="No matching services" /> : null}
+          {rows.length === 0 ? <Empty title="No matching services">{catalogue.length === 0 ? 'LOGIC ONE has no active projects.' : 'Try a different search.'}</Empty> : null}
         </fieldset>
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
           <button type="button" className={buttonClass} onClick={() => setViewing(true)}>View catalogue item</button>
@@ -271,7 +281,7 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
       <Panel title="Selected scope" flush>
         <ClientCard facts={facts} />
         {facts.services.length ? (
-          <Rows items={facts.services.map((s) => [s.name, s.credits])} total={['Implementation credits', facts.credits]} />
+          <Rows items={facts.services.map((s) => [s.name, s.price == null ? 'No approved price' : money(s.price)])} total={['Implementation credits', facts.credits]} />
         ) : <Empty title="No services selected" />}
         <Rows items={[['Services selected', facts.services.length], ['Monthly credit allocation', facts.engagement?.monthlyCredits ?? 'Not applicable']]} />
         <p className="px-4 py-3 text-xs text-muted-foreground">Implementation pricing is confirmed in Commercial Terms.</p>
@@ -280,7 +290,7 @@ function ScopeStep({ draft, facts, setDraft }: StepProps) {
         <Dialog title="Catalogue" onClose={() => setViewing(false)}>
           <ul className="space-y-3">
             {(facts.services.length ? facts.services : catalogue).map((s) => (
-              <li key={s.id}><p className="font-medium">{s.name}</p><p className="text-muted-foreground">{s.description}</p><p className="text-xs text-muted-foreground">{s.category} · {s.credits} implementation credits</p></li>
+              <li key={s.id}><p className="font-medium">{s.name}</p><p className="text-muted-foreground">{s.description}</p><p className="text-xs text-muted-foreground">{s.category} · {s.credits} implementation credits · {s.price == null ? 'no approved price' : money(s.price)}</p></li>
             ))}
           </ul>
         </Dialog>
@@ -299,13 +309,14 @@ function CommercialStep({ draft, facts, setDraft }: StepProps) {
   return (
     <>
       <div className="space-y-4">
-        <Panel title="Recurring commercial commitments" note="Source: LOGIC ONE (simulated)." flush>
+        <Panel title="Recurring commercial commitments" note="Source: LOGIC ONE price list." flush>
           {recurring ? (
             <Rows items={[['Monthly retainer (excl. VAT)', money2(totals.retainer)], ['Billing cycle', engagement.billingCycle], ['Monthly credits', engagement.monthlyCredits], ['Credit allocation begins', 'Month 2']]} />
           ) : <Empty title="No recurring commitment">A project engagement has no retainer or monthly credits.</Empty>}
         </Panel>
         <Panel title="Once-off implementation" flush>
-          <Rows items={[['Implementation credits', facts.credits], ['Rate per credit', money2(CREDIT_RATE)], ['Calculated implementation fee', money2(facts.fee)], ['Discount', money2(0)]]} />
+          <Rows items={[['Implementation credits', facts.credits], ['Implementation fee', facts.priced ? money2(facts.fee) : 'No approved price'], ['Discount', money2(0)]]} />
+          {facts.priced ? null : <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">LOGIC ONE has no approved price for this. Request a pricing exception to agree one before continuing.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
             <button type="button" className={buttonClass} onClick={() => setAsking(true)}>Request pricing exception</button>
             <span className="text-xs text-muted-foreground">{draft.exceptionNote ? 'Exception requested. Standard pricing applies until approved.' : 'Pricing exceptions require approval.'}</span>
@@ -390,7 +401,7 @@ function TermsStep({ draft, facts, setDraft }: StepProps) {
           <div className="flex flex-wrap gap-2">
             <div className="min-w-64 flex-1">
               <Dropdown aria-label="Agreement template" value={draft.template} onChange={(event) => setDraft({ template: event.target.value })} placeholder="Choose a template">
-                {templatesFor(draft.engagementId).map((template) => <option key={template} value={template}>{template}</option>)}
+                {templatesFor(facts.engagement).map((template) => <option key={template} value={template}>{template}</option>)}
               </Dropdown>
             </div>
             <button type="button" className={buttonClass} disabled={!draft.template} onClick={() => setPreview(true)}>Preview template</button>

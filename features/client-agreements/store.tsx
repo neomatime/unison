@@ -7,10 +7,9 @@
 import { useRouter } from 'next/navigation'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { catalogue as serviceCatalogue, engagements } from './data'
 import {
   buildAgreement, currentDate, emptyDraft, nextAmendmentStatus, nextReference,
-  type Activity, type Agreement, type AgreementDocument, type AgreementStatus, type Amendment, type Client, type Draft, type Renewal,
+  type Activity, type Agreement, type AgreementDocument, type AgreementStatus, type Amendment, type CatalogueService, type Client, type Draft, type Engagement, type Pricing, type Renewal,
 } from './model'
 import { createAgreementAction, transitionAgreementAction } from './server/actions'
 
@@ -25,6 +24,7 @@ export type State = {
 const initialState = (): State => ({ renewals: [], amendments: [], documents: [], activity: [], draft: emptyDraft() })
 
 const STORAGE_KEY = 'unison:agreements:session:v2'
+const unknownEngagement = (id: string): Engagement => ({ id, name: id, short: id, description: '', monthlyRetainer: null, monthlyCredits: null, billingCycle: 'Monthly', ruleVersion: '', implementationFee: null, implementationCredits: null })
 const UNKNOWN_CLIENT: Client = { id: '', reference: '—', name: 'Client unavailable', industry: '—', manager: '—', status: 'Archived' }
 const USER = 'You (demo session)'
 
@@ -40,6 +40,12 @@ type Api = State & {
   agreements: Agreement[]
   clients: Client[]
   clientOf: (id: string) => Client
+  /** What LOGIC ONE offers right now, or null (with the reason in `pricingError`) when it could not be reached. */
+  pricing: Pricing | null
+  pricingError: string | null
+  /** Looks up by LOGIC ONE plan code; an agreement whose plan has since left the price list still shows its code. */
+  engagementOf: (id: string) => Engagement
+  serviceOf: (id: string) => CatalogueService
   /** False until the session's saved copy has been read, so a saved record is never reported as missing. */
   ready: boolean
   notify: (message: string) => void
@@ -62,7 +68,7 @@ export function useAgreements(): Api {
   return value
 }
 
-export function AgreementsProvider({ children, agreements: saved, clients }: { children: ReactNode; agreements: Agreement[]; clients: Client[] }) {
+export function AgreementsProvider({ children, agreements: saved, clients, pricing, pricingError }: { children: ReactNode; agreements: Agreement[]; clients: Client[]; pricing: Pricing | null; pricingError: string | null }) {
   const router = useRouter()
   const [state, setState] = useState<State>(initialState)
   // What the server has confirmed since the page data was read, so a new or moved agreement shows before the refresh lands.
@@ -73,6 +79,8 @@ export function AgreementsProvider({ children, agreements: saved, clients }: { c
     const known = new Set(saved.map((item) => item.id))
     return [...added.filter((item) => !known.has(item.id)), ...saved].map((item) => (moved[item.id] ? { ...item, status: moved[item.id] } : item))
   }, [saved, added, moved])
+  const engagementOf = useCallback((id: string) => pricing?.engagements.find((item) => item.id === id) ?? unknownEngagement(id), [pricing])
+  const serviceOf = useCallback((id: string): CatalogueService => pricing?.catalogue.find((item) => item.id === id) ?? { id, name: id, category: 'Project', credits: 0, description: '', owner: 'Delivery' }, [pricing])
   const clientOf = useCallback((id: string) => clients.find((client) => client.id === id) ?? UNKNOWN_CLIENT, [clients])
   const [ready, setReady] = useState(false)
   const [toast, setToast] = useState('')
@@ -110,9 +118,9 @@ export function AgreementsProvider({ children, agreements: saved, clients }: { c
       return null
     }
     const client = clients.find((item) => item.id === draft.clientId)
-    const engagement = engagements.find((item) => item.id === draft.engagementId)
-    if (client && engagement) {
-      const built = buildAgreement(draft, engagement, serviceCatalogue, client, result.reference)
+    const engagement = pricing?.engagements.find((item) => item.id === draft.engagementId)
+    if (client && engagement && pricing) {
+      const built = buildAgreement(draft, engagement, pricing.catalogue, client, result.reference)
       setAdded((current) => [built, ...current])
     }
     // Clearing the draft here, only once the server has saved it, is what stops a second submit creating a second agreement.
@@ -120,7 +128,7 @@ export function AgreementsProvider({ children, agreements: saved, clients }: { c
     notify(`${result.reference} saved as Pending Internal Approval. Nothing was sent or signed.`)
     router.refresh()
     return result.reference
-  }, [notify, clients, router])
+  }, [notify, clients, pricing, router])
 
   const transition = useCallback(async (agreementId: string, actionId: string) => {
     const result = await transitionAgreementAction(agreementId, actionId)
@@ -187,8 +195,8 @@ export function AgreementsProvider({ children, agreements: saved, clients }: { c
   }, [])
 
   const value = useMemo<Api>(
-    () => ({ ...state, agreements, clients, clientOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity }),
-    [state, agreements, clients, clientOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity],
+    () => ({ ...state, agreements, clients, clientOf, pricing, pricingError, engagementOf, serviceOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity }),
+    [state, agreements, clients, clientOf, pricing, pricingError, engagementOf, serviceOf, ready, notify, setDraft, resetDraft, submitDraft, transition, startRenewal, createAmendment, advanceAmendment, addDocument, recordActivity],
   )
 
   return (
