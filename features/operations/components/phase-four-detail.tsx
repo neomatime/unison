@@ -8,6 +8,7 @@ import { parseAttendees } from "@/features/calendar/attendees";
 import { reminderLabel } from "@/features/calendar/reminders";
 import { RichText } from "@/features/calendar/components/rich-text";
 import { agendaMinutes, formatMinutes, parseAgenda } from "@/features/calendar/description";
+import { RoomAccessPanel } from "./room-access";
 import { WorkPage } from "@/components/shared/work-page";
 import { StatusDot } from "@/components/ui/status-dot";
 import { formatCurrency } from "@/lib/utils/format-money";
@@ -50,6 +51,7 @@ export async function PhaseFourDetail({ kind, id, split }: { kind: PhaseFourKind
           {shown.map(([label, key]) => <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm break-words whitespace-pre-wrap text-foreground">{statusKeys.has(key) ? <StatusDot status={formatValue(key, record[key])} /> : formatValue(key, record[key])}</dd></div>)}
         </dl>
       </section>
+      {kind === "onboarding" && record.clientId ? <RoomAccessPanel onboardingId={String(record.id)} /> : null}
       {kind === "calendar-event" ? <EventNotes description={String(record.description ?? "")} agenda={parseAgenda(record.agenda)} attendees={parseAttendees(record.attendees)} invited={Boolean(record.teamsEventId)} /> : null}
     </WorkPage>;
   }

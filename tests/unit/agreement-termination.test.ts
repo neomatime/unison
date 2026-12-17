@@ -53,3 +53,16 @@ test('the server file exports only async functions, as a use-server file must', 
     assert.deepEqual(values.map((m) => m[1]), [], `${file}.ts exports a non-async value`)
   }
 })
+
+test('room invites: the HiVE key stays on the server, the action checks the right, and the log table is insert-only', () => {
+  const action = readFileSync('features/operations/actions/room-invite.ts', 'utf8')
+  assert.match(action, /^'use server'/)
+  assert.match(action, /rightDenied\('agreements', 'edit'\)/)
+  assert.match(action, /redirect: 'error'/)
+  assert.match(action, /agreement\.client_id !== onboarding\.client_id/)
+  const ui = readFileSync('features/operations/components/room-access.tsx', 'utf8')
+  assert.doesNotMatch(ui, /HIVE_ONBOARDING_API_KEY/)
+  const sql = readFileSync('supabase/migrations/20261217125000_onboarding_room_invites.sql', 'utf8')
+  assert.match(sql, /grant select, insert on public\.onboarding_room_invites/)
+  assert.doesNotMatch(sql, /grant[^;]*\b(update|delete)\b/)
+})
