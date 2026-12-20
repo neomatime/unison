@@ -6,7 +6,7 @@ import { formatPartnerPrice, getPartnerLevel, partnerLevels } from '../../config
 test('the four partner levels carry their agreed rand prices', () => {
   assert.deepEqual(
     partnerLevels.map((level) => [level.label, level.price]),
-    [['Signature Partner', 100_000], ['Growth Partner', 150_000], ['Private Partner', 200_000], ['HIMARK Reserve', 300_000]],
+    [['Signature Partner', 100_000], ['Growth Partner', 150_000], ['Private Partner', 200_000], ['Prestige Partner', 300_000]],
   )
 })
 

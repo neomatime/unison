@@ -9,7 +9,7 @@ export const partnerLevels = [
   { id: 'signature', label: 'Signature Partner', price: 100_000 },
   { id: 'growth', label: 'Growth Partner', price: 150_000 },
   { id: 'private', label: 'Private Partner', price: 200_000 },
-  { id: 'reserve', label: 'HIMARK Reserve', price: 300_000 },
+  { id: 'reserve', label: 'Prestige Partner', price: 300_000 },
 ] as const
 
 export type PartnerLevelId = (typeof partnerLevels)[number]['id']

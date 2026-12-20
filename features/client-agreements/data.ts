@@ -13,7 +13,7 @@ export const engagements: Engagement[] = [
   { id: 'signature', name: 'Signature Partnership', short: 'Signature', description: 'A comprehensive strategic engagement.', monthlyRetainer: 60000, monthlyCredits: 240, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
   { id: 'growth', name: 'Growth Partnership', short: 'Growth', description: 'An ongoing growth and operational improvement engagement.', monthlyRetainer: 25000, monthlyCredits: 100, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
   { id: 'private', name: 'Private Partnership', short: 'Private', description: 'A tailored specialist engagement.', monthlyRetainer: 15000, monthlyCredits: 50, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
-  { id: 'reserve', name: 'HIMARK Reserve', short: 'Reserve', description: 'A selective access arrangement.', monthlyRetainer: 100000, monthlyCredits: 400, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
+  { id: 'reserve', name: 'Prestige Partner', short: 'Prestige', description: 'A selective access arrangement.', monthlyRetainer: 100000, monthlyCredits: 400, billingCycle: 'Monthly', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
   { id: 'project', name: 'Project', short: 'Project', description: 'A standalone project-based engagement.', monthlyRetainer: null, monthlyCredits: null, billingCycle: 'Milestone based', ruleVersion: 'LOGIC ONE demo v2', implementationFee: null, implementationCredits: null },
 ]
 

@@ -15,6 +15,7 @@ const nextConfig = {
     '/commercial/quotes/\\[quoteId\\]/document/pdf': ['./public/brand/**/*'],
     '/finance/invoices/\\[invoiceId\\]': ['./public/brand/**/*'],
     '/finance/invoices/\\[invoiceId\\]/document/pdf': ['./public/brand/**/*'],
+    '/commercial/agreements/\\[agreementId\\]/document/pdf': ['./public/brand/**/*'],
     // The client's PDF download in the quote portal.
     '/q/\\[token\\]/pdf': ['./public/brand/**/*'],
     '/api/acquisition/links/\\[linkId\\]/card': ['./public/brand/**/*'],
